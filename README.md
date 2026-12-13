@@ -54,7 +54,7 @@ Remove the supplied DLLs and restore any files you replaced. Keep your `Mod Menu
 
 ## Reporting problems
 
-Found a bug? Open an [issue](../../issues) and include the version shown at the bottom of Settings, whether you play with keyboard or controller, and what happened.
+Found a bug? Open an [issue](../../issues) or report it on the [Discord server](https://discord.gg/uAQ2UTYZPa), and include the version shown at the bottom of Settings, whether you play with keyboard or controller, and what happened.
 
 Please attach `Mod Menu\Logs\Latest.log` from your game folder. Send it before you restart the game, because it's replaced each launch. If the game crashed, also attach the newest `.txt` file from `Mod Menu\CrashDumps`. These files stay on your PC; nothing is uploaded.
 
@@ -66,7 +66,6 @@ Please attach `Mod Menu\Logs\Latest.log` from your game folder. Send it before y
 | `src/renderer` | Native Direct3D renderer, shaders and renderer tests |
 | `src/backend` | Game-side features: flight, teleport, characters, objects, vehicles, world and timers |
 | `assets` | Menu icons, portraits, fonts, world signs and logo |
-| `vendor` | Third-party headers and their licenses |
 | `tools` | Build, test and asset scripts |
 
 ## Building
@@ -78,7 +77,7 @@ The mod builds as two 64-bit DLLs:
 
 Requirements: MSVC 14.34 x64 (Visual Studio 2022 17.4), Windows SDK 10.0.22621 and Python 3. The asset scripts also need Pillow, and shader compilation uses DXC.
 
-The scripts in `tools` were written for the author's own workspace: `<workspace>` and `<msvc-toolchain>` mark the paths to set for your machine. Release builds also encode internal strings and use extra hardening flags, so a local build will not be byte-identical to a release.
+The scripts in `tools` were written for the author's own workspace: `<workspace>` and `<msvc-toolchain>` mark the paths to set for your machine. Release builds also use extra hardening flags, so a local build will not be byte-identical to a release.
 
 The menu targets Toy Story 3 **Complete Edition** only. Game addresses from the original Steam Toy Story 3 release are different.
 
@@ -92,6 +91,14 @@ The menu targets Toy Story 3 **Complete Edition** only. Game addresses from the 
 - Disney/Pixar and Avalanche Software — characters and game artwork.
 - Toy Story 3 Companion — interface and typography inspiration.
 - Lilita One by Juan Montoreano and Nunito by The Nunito Project Authors — fonts.
+
+## Discord
+
+News, releases, bug reports and suggestions are on the [Hqyd3nr Projects Discord](https://discord.gg/uAQ2UTYZPa).
+
+## Support
+
+The mod is free. If you'd like to support it, there's a [Ko-fi page](https://ko-fi.com/hqyd3nr).
 
 ## License
 
