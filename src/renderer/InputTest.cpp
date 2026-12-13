@@ -76,11 +76,11 @@ extern "C" void TestEntry(){
  down=true;clicked=true;released=false;InvisibleButton("drag",ImVec2(100,30));io.MousePos=ImVec2(500,500);clicked=false;InvisibleButton("drag",ImVec2(100,30));Check(IsItemActive());Check(!IsItemHovered());
  down=false;released=true;Check(!InvisibleButton("drag",ImVec2(100,30)));Check(active==0);
  io.MousePos=ImVec2(15,15);down=true;clicked=true;released=false;InvisibleButton("first",ImVec2(100,30));SetCursorScreenPos(ImVec2(200,200));InvisibleButton("second",ImVec2(100,30));Check(!IsItemActive());Check(!IsItemActivated());
- vertices=(NativeVertex*)VirtualAlloc(0,sizeof(NativeVertex)*120000,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);batches=(NativeBatch*)VirtualAlloc(0,sizeof(NativeBatch)*4096,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);clips[0]={0,0,2560,1440};
+ vertices=(NativeVertex*)VirtualAlloc(0,sizeof(NativeVertex)*kMaxVertices,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);batches=(NativeBatch*)VirtualAlloc(0,sizeof(NativeBatch)*4096,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);clips[0]={0,0,2560,1440};
  list.AddImage(2,ImVec2(10,10),ImVec2(40,40));list.AddImage(2,ImVec2(40,10),ImVec2(70,40));Check(vertexCount==12&&batchCount==1&&batches[0].count==12);
  list.PushClipRect(ImVec2(20,20),ImVec2(60,60),true);list.AddImage(2,ImVec2(),ImVec2(100,100));Check(batchCount==2&&batches[1].clip.left==20&&batches[1].clip.right==60);list.PopClipRect();
  list.AddRectFilled(ImVec2(100,100),ImVec2(200,200),0xffffffff,12);list.AddCircleFilled(ImVec2(100,100),10,0xffffffff);Check(!Overflowed());
  ControllerChecks();
- vertexCount=119999;list.AddImage(2,ImVec2(),ImVec2(30,30));Check(Overflowed()&&vertexCount==119999);Shutdown();
+ vertexCount=kMaxVertices-1;list.AddImage(2,ImVec2(),ImVec2(30,30));Check(Overflowed()&&vertexCount==kMaxVertices-1);Shutdown();
  char text[100];int n=wsprintfA(text,"Native input/drawing: %u checks, %u failures\r\n",checks,failures);DWORD done;WriteFile(GetStdHandle(STD_OUTPUT_HANDLE),text,n,&done,0);ExitProcess(failures?1:0);
 }

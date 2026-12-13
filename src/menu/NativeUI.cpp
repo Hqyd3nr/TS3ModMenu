@@ -17,7 +17,7 @@ void EndReveal(){revealVertexCount=revealBatchCount=0;previousVertices=previousB
 // circle grows from origin to the farthest corner. The shader only draws inside that circle.
 void BeginReveal(ImVec2 origin,ImVec2 a,ImVec2 b){
  if(!previousVertices||!previousBatches)return;
- if(!revealVertices)revealVertices=(NativeVertex*)VirtualAlloc(0,sizeof(NativeVertex)*120000,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);
+ if(!revealVertices)revealVertices=(NativeVertex*)VirtualAlloc(0,sizeof(NativeVertex)*kMaxVertices,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);
  if(!revealBatches)revealBatches=(NativeBatch*)VirtualAlloc(0,sizeof(NativeBatch)*4096,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);
  if(!revealVertices||!revealBatches)return;
  // Keep the old menu geometry, but only the live cursor.
@@ -43,7 +43,7 @@ static unsigned Hash(const char* text){unsigned h=2166136261;while(*text){h^=(un
 static ImVec2 testHover(-1000,-1000); // a resting pointer for hover screenshots
 #endif
 bool NewFrame(HWND window,unsigned width,unsigned height){
- if(!vertices)vertices=(NativeVertex*)VirtualAlloc(0,sizeof(NativeVertex)*120000,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);
+ if(!vertices)vertices=(NativeVertex*)VirtualAlloc(0,sizeof(NativeVertex)*kMaxVertices,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);
  if(!batches)batches=(NativeBatch*)VirtualAlloc(0,sizeof(NativeBatch)*4096,MEM_RESERVE|MEM_COMMIT,PAGE_READWRITE);
  if(!vertices||!batches)return false;
  io.MouseWheel=float(InterlockedExchange(&wheelDelta,0))/120.f;
@@ -75,7 +75,7 @@ void SetMouseCursor(int c){mouseCursor=c;}int GetMouseCursor(){return mouseCurso
 void TextUnformatted(const char* text){OutputDebugStringA(text);}
 // Adds one triangle, starting a new batch whenever the texture or clip rectangle changes.
 static void Tri(uint64_t texture,NativeVertex a,NativeVertex b,NativeVertex c){
- if(vertexCount+3>120000||batchCount>=4096){overflow=true;return;}
+ if(vertexCount+3>kMaxVertices||batchCount>=4096){overflow=true;return;}
  RECT clip=clips[clipTop];NativeBatch* last=batchCount?&batches[batchCount-1]:0;
  if(!last||last->texture!=texture||last->clip.left!=clip.left||last->clip.top!=clip.top||last->clip.right!=clip.right||last->clip.bottom!=clip.bottom){last=&batches[batchCount++];*last={texture,clip,vertexCount,0};}
  vertices[vertexCount++]=a;vertices[vertexCount++]=b;vertices[vertexCount++]=c;last->count+=3;
@@ -107,7 +107,7 @@ void ImDrawList::AddRectFilled(ImVec2 a,ImVec2 b,ImU32 c,float r,int){
  if(r>(b.x-a.x)/2)r=(b.x-a.x)/2;if(r>(b.y-a.y)/2)r=(b.y-a.y)/2;
  ImVec2 p[36];unsigned n=0;for(int k=0;k<4;++k){ImVec2 center(k==0||k==3?b.x-r:a.x+r,k<2?b.y-r:a.y+r);for(int j=0;j<=8;++j){int index=(k*8+j)%32;p[n++]=ImVec2(center.x+r*unit[index][0],center.y+r*unit[index][1]);}}Polygon(p,n,c);
 }
-void ImDrawList::AddLine(ImVec2 a,ImVec2 b,ImU32 c,float width){float dx=b.x-a.x,dy=b.y-a.y,n=Root(dx*dx+dy*dy);if(!n)return;float x=-dy/n*width/2,y=dx/n*width/2;ImVec2 p[]={ImVec2(a.x+x,a.y+y),ImVec2(b.x+x,b.y+y),ImVec2(b.x-x,b.y-y),ImVec2(a.x-x,a.y-y)};Polygon(p,4,c);}
+void ImDrawList::AddLine(ImVec2 a,ImVec2 b,ImU32 c,float width){if(width<1)width=1; /* thinner lines miss every pixel centre: below 756 px the menu is scaled under 1x */ float dx=b.x-a.x,dy=b.y-a.y,n=Root(dx*dx+dy*dy);if(!n)return;float x=-dy/n*width/2,y=dx/n*width/2;ImVec2 p[]={ImVec2(a.x+x,a.y+y),ImVec2(b.x+x,b.y+y),ImVec2(b.x-x,b.y-y),ImVec2(a.x-x,a.y-y)};Polygon(p,4,c);}
 void ImDrawList::AddRect(ImVec2 a,ImVec2 b,ImU32 c,float r,int,float w){
  if(r<=0){AddLine(a,ImVec2(b.x,a.y),c,w);AddLine(ImVec2(b.x,a.y),b,c,w);AddLine(b,ImVec2(a.x,b.y),c,w);AddLine(ImVec2(a.x,b.y),a,c,w);return;}
  ImVec2 p[36];unsigned n=0;for(int k=0;k<4;++k){ImVec2 center(k==0||k==3?b.x-r:a.x+r,k<2?b.y-r:a.y+r);for(int j=0;j<=8;++j){int index=(k*8+j)%32;p[n++]=ImVec2(center.x+r*unit[index][0],center.y+r*unit[index][1]);}}for(unsigned i=0;i<n;++i)AddLine(p[i],p[(i+1)%n],c,w);

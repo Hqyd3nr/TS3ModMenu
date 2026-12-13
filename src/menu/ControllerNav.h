@@ -5,7 +5,8 @@ static ReadPad readPad;static bool padLoaded,padConnected;
 static WORD padPrevious,padPressed;static bool padCapture;static DWORD repeatAt,stickAt,probeAt;static int heldDirection;static DWORD padSlot=4;
 static bool navMode,navAccept,navBack,manualScroll;static int navDirection,navStep;
 static float navScroll;static DWORD scrollTick;
-struct NavItem{unsigned id;ImVec2 a,b;RECT clip;unsigned links[4];};
+// lead: how much above the control must be on screen too when it is selected (its name or the page heading).
+struct NavItem{unsigned id;ImVec2 a,b;RECT clip;unsigned links[4];float lead;};
 static NavItem navItems[256];static unsigned navCount,navFocus,navScope,navEligible;
 static unsigned savedFocus[3];
 static bool navSeen,mouseKnown;static ImVec2 physicalMouse;
@@ -44,6 +45,7 @@ bool PollController(bool foreground,bool menuOpen,WORD openButton){
 float ControllerScroll(){return navScroll;}
 void PadCapture(bool on){padCapture=on;navAccept=navBack=false;navDirection=navStep=0;}
 WORD PadPressed(){return padPressed;}
+void NavLead(const char* name,float lead){for(unsigned i=0;i<navCount;++i)if(navItems[i].id==Hash(name))navItems[i].lead=lead;}
 void NavRedirect(const char* from,const char* to){if(navMode&&navFocus==Hash(from))navFocus=Hash(to);}
 void NavLink(const char* from,int direction,const char* to){if(direction<1||direction>4)return;for(unsigned i=0;i<navCount;++i)if(navItems[i].id==Hash(from))navItems[i].links[direction-1]=Hash(to);}
 // Each area (sidebar, page, settings) remembers its last control, so Left/Right between areas
@@ -99,7 +101,7 @@ static void NavFrame(){
    if(chosen>=0){current=chosen;navFocus=navItems[current].id;}
   }
   auto n=navItems[current];io.MousePos=ImVec2((n.a.x+n.b.x)/2,(n.a.y+n.b.y)/2);
-  if(!manualScroll&&(n.a.y<n.clip.top||n.b.y>n.clip.bottom)){io.MouseWheel=n.a.y<n.clip.top?1.f:-1.f;io.MousePos.y=float(n.clip.top+n.clip.bottom)/2;navAccept=false;navStep=0;}
+  if(!manualScroll&&(n.a.y-n.lead<n.clip.top||n.b.y>n.clip.bottom)){io.MouseWheel=n.a.y-n.lead<n.clip.top?1.f:-1.f;io.MousePos.y=float(n.clip.top+n.clip.bottom)/2;navAccept=false;navStep=0;}
  }
  navCount=0;navSeen=false;navEligible=0;
 }
@@ -124,6 +126,7 @@ void TestNavInput(int direction,bool accept,int step,bool back){navMode=true;nav
 void TestNavScroll(float value){navMode=true;navScroll=value;manualScroll=true;}
 void TestNavFocus(const char* name){navMode=true;navFocus=Hash(name);}
 bool TestNavContains(const char* name){for(unsigned i=0;i<navCount;++i)if(navItems[i].id==Hash(name))return true;return false;}
+int TestNavIndex(const char* name){for(unsigned i=0;i<navCount;++i)if(navItems[i].id==Hash(name))return int(i);return -1;}
 bool TestNavVisible(const char* name){for(unsigned i=0;i<navCount;++i)if(navItems[i].id==Hash(name)){auto n=navItems[i];return n.a.y>=n.clip.top&&n.b.y<=n.clip.bottom;}return false;}
 bool TestNavReachable(){
  if(!navCount)return false;bool seen[256]={};seen[0]=true;

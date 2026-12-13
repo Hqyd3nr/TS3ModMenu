@@ -17,5 +17,7 @@ if($LASTEXITCODE -ne 0){throw 'Mod Menu UI compilation failed'}
 if($LASTEXITCODE -ne 0){throw 'Native UI compilation failed'}
 & "$ceTools\lib.exe" /nologo /machine:x64 /def:work/CompleteEdition/mod-menu/ntdll.def /out:work/CompleteEdition/mod-menu/ntdll.lib
 if($LASTEXITCODE -ne 0){throw 'Stack probe import library failed'}
-& "$ceTools\link.exe" /nologo /DLL /NODEFAULTLIB /ENTRY:DllMain /MACHINE:X64 /OUT:outputs/CompleteEdition/ModMenu/TS3ModMenu.dll /IMPLIB:work/CompleteEdition/mod-menu/TS3CheatMenu.lib work/CompleteEdition/mod-menu/OverlayHost.obj work/CompleteEdition/mod-menu/CheatMenuUI.obj work/CompleteEdition/mod-menu/NativeUI.obj work/CompleteEdition/toolchain/imports/kernel32.lib work/CompleteEdition/toolchain/imports/user32.lib work/CompleteEdition/mod-menu/ntdll.lib
+& "$ceSdk\bin\10.0.22621.0\x64\rc.exe" /nologo /fo work/CompleteEdition/mod-menu/ModMenu.res work/CompleteEdition/mod-menu/ModMenu.rc
+if($LASTEXITCODE -ne 0){throw 'Version resource failed'}
+& "$ceTools\link.exe" /nologo /DLL /RELEASE /NODEFAULTLIB /ENTRY:DllMain /MACHINE:X64 /OUT:outputs/CompleteEdition/ModMenu/TS3ModMenu.dll /IMPLIB:work/CompleteEdition/mod-menu/TS3CheatMenu.lib work/CompleteEdition/mod-menu/ModMenu.res work/CompleteEdition/mod-menu/OverlayHost.obj work/CompleteEdition/mod-menu/CheatMenuUI.obj work/CompleteEdition/mod-menu/NativeUI.obj work/CompleteEdition/toolchain/imports/kernel32.lib work/CompleteEdition/toolchain/imports/user32.lib work/CompleteEdition/mod-menu/ntdll.lib
 if($LASTEXITCODE -ne 0){throw 'Mod Menu add-on link failed'}

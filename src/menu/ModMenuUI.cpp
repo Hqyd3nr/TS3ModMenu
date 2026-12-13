@@ -17,9 +17,9 @@ static float Max(float a,float b){return a>b?a:b;}
 static OverlayHost::Texture font,icons[kIconCount];
 static bool assetsAttempted=false,assetsReady=false;
 static int page=0,amountIndex=1;
-static float pageScroll[8]={};
+static float pageScroll[9]={};
 static bool settingsOpen=false,drawingSettings=false,languageOpen=false,drawingLanguage=false;
-static int capture=0; // Settings > Controls: 1 waiting for a key, 2 waiting for a controller button.
+static int capture=0; // Settings > Controls: 1 waiting for the menu key, 2 for a controller button.
 static float settingsScroll=0;
 #ifdef UI_SELF_TEST
 static float testRenderedScroll,testScrollLimit;
@@ -40,7 +40,9 @@ static int theme=2; // 0 Light, 1 Dark, 2 System; System is the default.
 static DWORD themePoll=0;static bool systemDark=false;
 // Settings > Controls: key and controller button that open/close the menu (saved in the registry).
 // Keys/buttons used for movement, flight, the menu itself or Windows are refused so they never do two things.
-static int openKey=VK_TAB;static WORD openButton=0x0001;static bool captureHeld[256];static const char* captureNote;static DWORD captureNoteTick;
+static int openKey=VK_TAB;static WORD openButton=0x0001;
+// The flight speed last chosen on the Player page, used again whenever flight is turned on. Saved in the registry.
+static DWORD flightSpeedPref=15;static bool captureHeld[256];static const char* captureNote;static DWORD captureNoteTick;
 // A and B select and go back in the menu; View opens missions and Menu pauses the game.
 static const WORD padBits[]={0x0001,0x0002,0x0004,0x0008,0x0040,0x0080,0x0100,0x0200,0x0400,0x0800,0x4000,0x8000};
 static const char* padNames[]={"D-pad Up","D-pad Down","D-pad Left","D-pad Right","Left stick","Right stick","LB","RB","LT","RT","X","Y"};
@@ -79,7 +81,11 @@ static void KeyName(int vk,char* out,int size){
 }
 static bool prefsStore=true; // false in self-tests: never touch the player's saved settings
 static uint32_t sequence=0,pending=0,pendingAction=0;
-static bool closeAfterPictomaticAdd=false;
+static bool closeAfterPictomaticAdd=false,closeAfterWorldTravel=false;
+static float teleportShift=0;   // extra Teleport page height when Other worlds shows the longer story list
+// Settings > Advanced > Debug category (off by default): shows the Debug tab with hidden parts of the game.
+static bool debugCategory=false;
+static float debugBottom=1100;   // where the Debug page ends, for scrolling
 static int appliedSky=-1,requestedSky=-1;
 static TS3CheatSnapshot state{};
 static float scale=1,ox=0,oy=0,slider=15;
@@ -216,13 +222,15 @@ static bool Button(const char* id,const char* label,float x,float y,float w,floa
  Box(x,y,w,h,enabled?Mix(base,over,glow):Surface(IM_COL32(230,236,243,255)),10);
  if(shading&&enabled){const int highlight=dark?int(10+32*selected+0.5f):42;draw->PushClipRect(P(x+1,y+1),P(x+w-1,y+h-1),true);draw->AddRectFilledMultiColor(P(x+1,y+1),P(x+w-1,y+h-1),IM_COL32(255,255,255,highlight),IM_COL32(255,255,255,highlight),IM_COL32(30,60,95,10),IM_COL32(30,60,95,10));draw->PopClipRect();}
  if(selected<.99f)draw->AddRect(P(x,y),P(x+w,y+h),Mix(line,gold,selected),10*scale,0,scale);
- float labelWidth=Min(w-16,Width(label));Text(x+(w-labelWidth)/2,y+(h-26)/2,label,Nunito18,enabled?Mix(ink,IM_COL32(27,39,66,255),selected):muted,w-16);return click;
+ // A label shrunk to fit stays centred: its 26 px line shrinks with it.
+ const float full=Width(label),labelWidth=Min(w-16,full),drop=full>labelWidth?13*(1-labelWidth/full):0;Text(x+(w-labelWidth)/2,y+(h-26)/2+drop,label,Nunito18,enabled?Mix(ink,IM_COL32(27,39,66,255),selected):muted,w-16);return click;
 }
 
 // A short command acknowledgement must not flash every control disabled or
 // remove the controller's selected item. Send still serializes requests.
 // Zurg cannot be played in Toy Box levels outside the main world (interiors, parks).
-static bool ZurgHint(){return state.gameReady&&state.toyBox&&!state.placesReady&&!state.zurgActive&&!state.teleportPending;}
+// Zurg needs a whole level: not inside a Toy Box building or in a hidden Debug world ("???").
+static bool ZurgHint(){return state.gameReady&&(state.place==2||(state.toyBox&&!state.placesReady))&&!state.zurgActive&&!state.teleportPending;}
 static bool Ready(){return state.gameReady&&!state.teleportPending&&!state.spawnPending&&!state.npcPending&&!state.vehiclePending&&!state.skyPending;}
 static void Send(TS3CheatAction action,uint32_t amount=0,float value=0){
  const TS3CheatMenuApi* api=OverlayHost::Backend();if(!api||!Ready()||pending)return;
@@ -231,13 +239,36 @@ static void Send(TS3CheatAction action,uint32_t amount=0,float value=0){
  if(api->Submit(&cmd,sizeof(cmd))){pending=sequence;pendingAction=action;closeAfterPictomaticAdd=action==TS3CheatEquipWeapon&&amount==8&&!(state.weaponMask&(1u<<8));localMessage[0]=0;}
  else {lstrcpynA(localMessage,"Another action is finishing. Try again in a moment.",128);localMessageTick=GetTickCount();}
 }
+static void SavePreferences();
+static void DebugPage();
+// Flight speed from the Player page: sent to the game and remembered for the next time flight is turned on.
+static void SendFlightSpeed(float value){const bool before=pending!=0;Send(TS3CheatFlightSpeed,0,value);if(!before&&pending){flightSpeedPref=DWORD(value+.5f);SavePreferences();}}
 static void Panel(float x,float y,float w,float h,const char* title){if(shading){Box(x+1,y+4,w,h,IM_COL32(28,64,103,18));Box(x,y+2,w,h,IM_COL32(28,64,103,12));}Box(x,y,w,h,paper);Border(x,y,w,h);Text(x+20,y+16,title,Nunito18,muted);}
 static void Rule(float x,float y,float w){draw->AddLine(P(x,y),P(x+w,y),line,scale);}
-static void Heading(const char* title,const char* description){Text(240,90,title,Lilita30,ink,768);Text(240,134,description,Nunito18,muted,768);}
-static void Switch(const char* id,float x,float y,bool on,TS3CheatAction action,bool available=true){
- bool clicked=Hit(id,x,y,48,26,Ready()&&available);
- float position=Animate(id,4,on?1.f:0.f);Box(x,y,48,26,Mix(Surface(IM_COL32(205,217,231,255)),blue,position),13);draw->AddCircleFilled(P(x+13+22*position,y+13),10*scale,IM_COL32(255,255,255,255));
- if(clicked)Send(action);
+// Dark theme: background stars that would sit behind text written straight on the page fade out. Pages add the
+// areas of that text as they draw; the background, drawn first, uses the previous frame's.
+struct TextArea{ImVec2 a,b;};static TextArea textAreas[2][16];static unsigned textAreaCount[2],textAreaFrame;
+static void KeepClear(float x,float y,float w,float h){unsigned& n=textAreaCount[textAreaFrame];if(n<16){textAreas[textAreaFrame][n].a=P(x,y);textAreas[textAreaFrame][n].b=P(x+w,y+h);++n;}}
+static bool BehindText(float x,float y,float size){
+ const ImVec2 c=P(x,y);const float r=size*scale;const unsigned last=1-textAreaFrame;
+ for(unsigned i=0;i<textAreaCount[last];++i){const TextArea& t=textAreas[last][i];if(c.x+r>t.a.x&&c.x-r<t.b.x&&c.y+r>t.a.y&&c.y-r<t.b.y)return true;}
+ return false;
+}
+// Text straight on the page background.
+static void Note(float x,float y,const char* text,FontIndex f=Nunito18,ImU32 color=ink,float maxWidth=0){
+ const float w=Width(text,f);KeepClear(x,y,maxWidth>0?Min(maxWidth,w):w,kFonts[f].lineHeight);Text(x,y,text,f,color,maxWidth);
+}
+static void Heading(const char* title,const char* description){Note(240,90,title,Lilita30,ink,768);Note(240,134,description,Nunito18,muted,768);}
+// The on/off switch drawn for every feature; returns true when clicked.
+// dim: drawn faded, for a switch that can't be changed right now.
+static bool Toggle(const char* id,float x,float y,bool on,bool available,bool dim=false){
+ bool clicked=Hit(id,x,y,48,26,available);
+ float position=Animate(id,4,on?1.f:0.f);Box(x,y,48,26,Mix(Surface(IM_COL32(205,217,231,255)),blue,dim?position*.45f:position),13);draw->AddCircleFilled(P(x+13+22*position,y+13),10*scale,IM_COL32(255,255,255,255));
+ return clicked;
+}
+// A feature switch: clicking sends its command to the game.
+static void Switch(const char* id,float x,float y,bool on,TS3CheatAction action,bool available=true,float value=0){
+ if(Toggle(id,x,y,on,Ready()&&available))Send(action,0,value);
 }
 static void MovementSlider(bool running,float x,float y){
  const char* id=running?"run-slider":"jump-slider";const char* reset=running?"run-reset":"jump-reset";
@@ -288,19 +319,19 @@ static void PlayerPage(){
  if(Button("zurg-transform",state.zurgActive?"Transform back":"Transform",710,814,278,38,Ready()&&state.zurgReady))Send(TS3CheatZurgTransform);
  if(ZurgHint())Paragraph(654,864,"Zurg is only available in the main Toy Box world and Story Mode.",334);
  Panel(240,184,374,454,"Flight");
- Icon(Fly,260,238,28);Text(300,238,"Flight / noclip",Nunito18,ink,230);Switch("flight",546,239,state.flightEnabled,TS3CheatFlightToggle);
+ Icon(Fly,260,238,28);Text(300,238,"Flight / noclip",Nunito18,ink,230);Switch("flight",546,239,state.flightEnabled,TS3CheatFlightToggle,true,state.flightEnabled?0.f:float(flightSpeedPref));
  Text(260,274,"Fly freely through scenery",Nunito18,muted,334);Rule(260,310,334);
  const bool controls=Ready()&&state.flightEnabled;static bool dragging=false;
- if(!dragging&&!pending)slider=state.flightSpeed>=1?state.flightSpeed:15;
+ if(!dragging&&!pending)slider=state.flightEnabled&&state.flightSpeed>=1?state.flightSpeed:float(flightSpeedPref);
  Text(260,318,"Speed",Nunito18,state.flightEnabled?ink:muted);
  Hit("speed-slider",260,343,334,30,controls);bool active=controls&&ImGui::IsItemActive();
  if(active){slider=1+199*Max(0.f,Min(1.f,(ImGui::GetIO().MousePos.x-(ox+260*scale))/(334*scale)));slider=float(int(slider+0.5f));}
- int step=controls?NativeUI::NavAdjust("speed-slider"):0;if(step){float next=Max(1.f,Min(200.f,slider+step));if(next!=slider){slider=next;Send(TS3CheatFlightSpeed,0,slider);}}
- if(dragging&&!active&&controls)Send(TS3CheatFlightSpeed,0,slider);dragging=active;
+ int step=controls?NativeUI::NavAdjust("speed-slider"):0;if(step){float next=Max(1.f,Min(200.f,slider+step));if(next!=slider){slider=next;SendFlightSpeed(slider);}}
+ if(dragging&&!active&&controls)SendFlightSpeed(slider);dragging=active;
  char speedText[32];wsprintfA(speedText,"%d",int(slider));Text(594-Width(speedText),318,speedText,Nunito18,state.flightEnabled?blue:muted);
  ImU32 tint=state.flightEnabled?blue:IM_COL32(173,186,202,255);
  Box(260,355,334,4,IM_COL32(217,228,240,255),2);Box(260,355,334*(slider-1)/199,4,tint,2);draw->AddCircleFilled(P(260+334*(slider-1)/199,357),7*scale,tint);
- if(int(slider+0.5f)!=15&&Button("reset-speed","Reset",460,385,134,34,controls)){slider=15;Send(TS3CheatFlightSpeed,0,15);}
+ if(int(slider+0.5f)!=15&&Button("reset-speed","Reset",460,385,134,34,controls)){slider=15;SendFlightSpeed(15);}
  if(controls){
   NativeUI::NavLink("flight",2,"speed-slider");NativeUI::NavLink("speed-slider",1,"flight");
   if(int(slider+0.5f)!=15){NativeUI::NavLink("speed-slider",2,"reset-speed");NativeUI::NavLink("reset-speed",1,"speed-slider");}
@@ -340,37 +371,88 @@ static void CurrencyPage(){
   const char* label=adding?(i?"Adding Pixar Balls":"Adding coins"):(i?"Add Pixar Balls":"Add coins");
   if(Button(i?"add-pixar":"add-coins",label,x+20,360,334,42,allowed&&current<2147483647,true))Send(i?TS3CheatAddPixar:TS3CheatAddCoins,amounts[amountIndex]);
  }
- Icon(Info,242,458,22);Text(278,456,state.currencyPending?"Close the menu and collect your currency pickup.":"Collect your currency, then save normally to keep it.",Nunito18,muted,730);
+ Icon(Info,242,458,22);KeepClear(242,456,36,26);Note(278,456,state.currencyPending?"Close the menu and collect your currency pickup.":"Collect your currency, then save normally to keep it.",Nunito18,muted,730);
 }
 static void TeleportPage(){
- Heading("Teleport","Jump to a Toy Box place, or keep up to six return points.");
+ // Story Mode has no Toy Box places: its page starts with the story levels. A hidden Debug world ("???") keeps
+ // the places and the worlds of its mode.
+ const bool storyWorlds=state.gameReady&&!state.toyBox,showPlaces=!storyWorlds||state.place==2;
+ Heading("Teleport",!showPlaces?"Jump to a story level, or keep up to six return points.":"Jump to a Toy Box place or world, or keep up to six return points.");
  // Places: native avatar start/drop-in points in the main Toy Box world.
  const char* places[]={"Town","Farm","Suburbs","Bandit hideout","Quarry","Stagecoach","Sid's Haunted House","Enchanted Glen","Zurg's Spaceport","Stunt Park","Skate Park"};
  // The game's own well-tunnel area signs (cut from their boards) and car-park logos.
  const IconIndex placeArt[]={PlaceTown,PlaceFarm,PlaceSuburbs,PlaceBandit,PlaceQuarry,PlaceStagecoach,PlaceHaunted,PlaceEnchanted,PlaceSpaceport,PlaceStuntPark,PlaceSkatePark};
  static_assert(sizeof(places)/sizeof(places[0])==TS3PlaceCount,"place names must match the backend table");
  const bool placesOn=Ready()&&state.placesReady;
- Panel(240,184,768,416,"Places");
- for(unsigned i=0;i<TS3PlaceCount;++i){float x=260+374.f*(i%2),y=226+58.f*(i/2);char id[32];wsprintfA(id,"place-%u",i);
-  // Wide park logos get more width than the square area signs.
-  if(kIcons[placeArt[i]].width>=kIcons[placeArt[i]].height*3/2)Icon(placeArt[i],x-7,y-2,48);else Icon(placeArt[i],x-2,y+4,36);Text(x+44,y+10,places[i],Nunito18,placesOn?ink:muted,222);
-  if(Button(id,"Go",x+274,y+6,70,34,placesOn))Send(TS3CheatTeleportPlace,i);
-  if(i/2<(TS3PlaceCount-1)/2){Rule(x,y+52,344);}
+ if(showPlaces){
+  Panel(240,184,768,416,"Places");
+  for(unsigned i=0;i<TS3PlaceCount;++i){float x=260+374.f*(i%2),y=226+58.f*(i/2);char id[32];wsprintfA(id,"place-%u",i);
+   // Wide park logos get more width than the square area signs.
+   if(kIcons[placeArt[i]].width>=kIcons[placeArt[i]].height*3/2)Icon(placeArt[i],x-7,y-2,48);else Icon(placeArt[i],x-2,y+4,36);Text(x+44,y+10,places[i],Nunito18,placesOn?ink:muted,222);
+   if(Button(id,"Go",x+274,y+6,70,34,placesOn))Send(TS3CheatTeleportPlace,i);
+   if(i<2)NativeUI::NavLead(id,(y+6-90)*scale);   // the first row brings the page heading back
+   if(i/2<(TS3PlaceCount-1)/2){Rule(x,y+52,344);}
+  }
+  Text(260,566,state.placesReady||!Ready()?"Places use the game's own arrival points.":"Places are available in the main Toy Box world.",Nunito18,muted,728);
  }
- Text(260,566,state.placesReady||!Ready()?"Places use the game's own arrival points.":"Places are available in the main Toy Box world.",Nunito18,muted,728);
+ // Worlds lists the current mode's worlds. Toy Box: the levels behind the game's own building doors,
+ // and back to town; the game saves first and then switches level, the same steps as those doors.
+ // Story Mode: the story levels and their second parts, switched like the levels' own exits but without
+ // the save, which would mark the level as completed. Your current world has no Go. Each world shows its
+ // own loading screen from the game (add-world-loading.py).
+ const IconIndex worldArt[]={LevelTown,LevelSpaceport,LevelGlen,LevelHaunted,LevelTrain,LevelAndys,LevelBasement,
+  LevelBonnie,LevelBonnieRocket,LevelBuzzGame,LevelBuzzInside,LevelDaycare,LevelPrison,LevelBakery,LevelJunkyard};
+ const char* worlds[]={"Western Town","Zurg's Spaceport","Enchanted Glen","Sid's Haunted House","Train Rescue","Andy's House","Andy's Basement",
+  "Bonnie's House","Bonnie's House","Buzz Video Game","Buzz Video Game","Sunnyside Daycare","Prison Break","Haunted Bakery","Junkyard"};
+ // Bonnie's House and Buzz's video game are two worlds each: both parts are named and share a row.
+ // Andy's Basement is the Wii's own level for the basement part of Andy's House; the Wii's other extra parts are
+ // in the Debug category.
+ const char* parts[]={0,0,0,0,0,0,0,"Part 1","Part 2","Part 1","Part 2",0,0,0,0};
+ static_assert(sizeof(worlds)/sizeof(worlds[0])==TS3WorldCount&&sizeof(worldArt)/sizeof(worldArt[0])==TS3WorldCount&&
+  sizeof(parts)/sizeof(parts[0])==TS3WorldCount,"world names must match the backend table");
+ const unsigned firstWorld=storyWorlds?TS3ToyBoxWorldCount:0,worldCount=storyWorlds?TS3WorldCount-TS3ToyBoxWorldCount:TS3ToyBoxWorldCount;
+ // Grid cell of each world, two to a row. In Story Mode Train Rescue, the opening level, has the first row to
+ // itself, so Andy's House and its basement, and each level's two parts, share a row.
+ auto cell=[&](unsigned k){return storyWorlds&&k?k+1:k;};
+ const unsigned worldRows=cell(worldCount-1)/2+1;
+ // Everything below the panel follows it: up where Story Mode has no places, down with the longer story list.
+ // The pictures start 54 px into the panel, leaving the title room above them.
+ const float top=showPlaces?620.f:184.f;
+ teleportShift=top-620+14+92.f*(worldRows-2);const float shift=teleportShift;
+ Panel(240,top,768,294+92.f*(worldRows-2),"Worlds");
+ for(unsigned k=0;k<worldCount;++k){const unsigned i=firstWorld+k;float x=260+374.f*(cell(k)%2),y=top+54+92.f*(cell(k)/2);char id[32];wsprintfA(id,"world-%u",i);
+  const bool here=state.currentWorld==int(i),on=Ready()&&state.worldsReady&&!here;
+  Icon(worldArt[i],x,y-28,128);Border(x,y,128,72);   // 128 x 72 thumbnail; the art is 16:9
+  Text(x+144,y+6,worlds[i],Nunito18,on||here?ink:muted,200);
+  if(Button(id,"Go",x+144,y+38,70,34,on)){Send(TS3CheatTravelWorld,i);if(pending)closeAfterWorldTravel=true;}
+  NativeUI::NavLead(id,(cell(k)>1?46.f:showPlaces?100.f:y+38-90)*scale);   // keep the name above Go visible, and the title on the first row
+  if(parts[i])Text(x+226,y+44,parts[i],Nunito18,muted,118);
+  if(cell(k)/2<worldRows-1)Rule(x,y+82,344);
+ }
+ Paragraph(260,840+shift,!state.worldsReady&&Ready()?"Worlds are available in Toy Box and Story Mode.":
+  storyWorlds?"Go to any story level, or straight to one of its parts. Nothing is saved before you go.":"Visit the other Toy Box worlds. Your game is saved first, just like when you go there yourself.",728);
  const char* names[]={"Slot 1","Slot 2","Slot 3","Slot 4","Slot 5","Slot 6"};
- Text(240,624,"SAVED POINTS",Lilita30,ink,768);
- for(unsigned i=0;i<6;++i){float x=240+394.f*(i%2),y=670+158.f*(i/2);bool saved=(state.positionMask&(1u<<i))!=0,available=(state.returnMask&(1u<<i))!=0;
+ Note(240,924+shift,"SAVED POINTS",Lilita30,ink,768);
+ for(unsigned i=0;i<6;++i){float x=240+394.f*(i%2),y=970+shift+158.f*(i/2);bool saved=(state.positionMask&(1u<<i))!=0,available=(state.returnMask&(1u<<i))!=0;
   Panel(x,y,374,142,names[i]);Icon(Position,x+316,y+12,36);
   Text(x+20,y+50,saved?(available?"Return point ready":"Saved in another world"):"Empty slot",Nunito18,available?blue:muted,334);
   char remember[32],back[32],clear[32];wsprintfA(remember,"remember-%u",i);wsprintfA(back,"return-%u",i);wsprintfA(clear,"forget-%u",i);
   if(Button(remember,saved?"Replace":"Remember",x+20,y+94,126,34,Ready()))Send(TS3CheatRememberPosition,i);
   if(Button(back,"Teleport",x+154,y+94,116,34,Ready()&&available,true))Send(TS3CheatReturnPosition,i);
   if(Button(clear,"Clear",x+278,y+94,76,34,Ready()&&saved))Send(TS3CheatClearPosition,i);
-  if(i<2){char place[32];wsprintfA(place,"place-%u",i==0?TS3PlaceCount-1-((TS3PlaceCount-1)%2):TS3PlaceCount-1-(TS3PlaceCount%2));NativeUI::NavLink(place,2,remember);NativeUI::NavLink(remember,1,place);}
   NativeUI::NavLink(remember,4,available?back:clear);NativeUI::NavLink(back,3,remember);NativeUI::NavLink(back,4,clear);NativeUI::NavLink(clear,3,available?back:remember);
  }
- Text(240,1144,"Return within the saved world. Slots clear when you change saves.",Nunito18,muted,768);
+ Text(240,1444+shift,"Return within the saved world. Slots clear when you change saves.",Nunito18,muted,768);
+ // Controller: each column runs places (Toy Box) -> worlds -> slots. A world without Go (the one you're in, or
+ // all of them when travel isn't possible) is stepped over, so Up/Down never lands on a disabled button.
+ const char* above[2]={"place-10","place-9"};const char* below[2]={"remember-0","remember-1"};
+ for(int column=0;column<2;++column){
+  const char* stops[2+TS3WorldCount]={};int count=0;if(showPlaces)stops[count++]=above[column];
+  for(unsigned k=0;k<worldCount;++k){if(cell(k)%2!=unsigned(column))continue;const unsigned i=firstWorld+k;
+   if(Ready()&&state.worldsReady&&state.currentWorld!=int(i)){static char ids[TS3WorldCount][16];wsprintfA(ids[i],"world-%u",i);stops[count++]=ids[i];}}
+  stops[count++]=below[column];
+  for(int k=0;k+1<count;++k){NativeUI::NavLink(stops[k],2,stops[k+1]);NativeUI::NavLink(stops[k+1],1,stops[k]);}
+ }
 }
 static void VehiclesPage(){
  Heading("Vehicles","Choose a vehicle, mount or variant.");
@@ -402,29 +484,36 @@ static void VehiclesPage(){
   }else Text(x+20,y+66,i==3?"The Evil Emperor's battle car":"A fire-breathing mount",Nunito18,muted,334);
  }
  if(Button("clear-vehicles","Clear Vehicles / Mounts",240,536,296,40,Ready()&&state.vehiclesReady&&!state.vehiclePending&&state.spawnedVehicles>0))Send(TS3CheatClearVehicles);
- {char count[128];wsprintfA(count,Localization::Get("%u spawned vehicles / mounts"),state.spawnedVehicles);Text(556,544,count,Nunito18,muted,452);}
- Text(240,586,state.toyBox?((state.vehicleAvailableMask&15u)?"Cars use native slots. Clear Vehicles / Mounts to use them again.":"Car slots are full. Clear Vehicles / Mounts to use them again."):"Cars are Toy Box only.",Nunito18,muted,768);
+ {char count[128];wsprintfA(count,Localization::Get("%u spawned vehicles / mounts"),state.spawnedVehicles);Note(556,544,count,Nunito18,muted,452);}
+ Note(240,586,state.toyBox?((state.vehicleAvailableMask&15u)?"Cars use native slots. Clear Vehicles / Mounts to use them again.":"Car slots are full. Clear Vehicles / Mounts to use them again."):"Cars are Toy Box only.",Nunito18,muted,768);
 }
 static void WorldPage(){
  Heading("World","Choose one of Toy Box's original sky themes.");
- const char* names[]={"Western","Sid's Haunted House","Enchanted Glen","Zurg's Spaceport"};
+ const char* names[]={"Western Town","Sid's Haunted House","Enchanted Glen","Zurg's Spaceport"};
  const IconIndex art[]={WorldWestern,WorldHaunted,WorldEnchanted,WorldZurg};
  for(unsigned i=0;i<4;++i){float x=240+394.f*(i%2),y=184+100.f*(i/2);bool applied=appliedSky==int(i);
   Box(x,y,374,84,paper);Border(x,y,374,84);Icon(art[i],x+12,y+16,52);Text(x+76,y+14,names[i],Nunito18,ink,278);
   if(Button(names[i],applied?"Applied":"Apply",x+238,y+44,122,30,Ready()&&state.skyReady&&!applied,!applied)){requestedSky=int(i);Send(TS3CheatWorldSky,i);}
  }
- Text(240,402,state.skyReady?"Western restores the default Toy Box sky.":"Sky themes are available in the main Toy Box world.",Nunito18,muted,768);
+ Note(240,402,state.skyReady?"Western Town restores the default Toy Box sky.":"Sky themes are available in the main Toy Box world.",Nunito18,muted,768);
 }
-// Objects: the game's own carriable models (order matches the backend table).
+// Objects: the game's own carriable models, its carryable animals, then the breakables, the gold rock and
+// the toy capsule (order matches the backend table; the list shows them by category, so those last eight
+// sit with the crates, the space props, the treasure and the toys).
 // No icons until real game artwork exists for each prop.
 static const char* const objectNames[TS3ObjectCount]={
  "Medium barrel","Large barrel","Breakable barrel","Large breakable barrel","Wooden crate","Breakable crate","Huge crate","Parcel","TNT barrel",
  "Ball","AA battery","D battery","9-volt battery","Andy's phone","Crushed cube","Huge crushed cube",
  "Small money bag","Money bag","Large money bag","Red stone",
  "Space battery","Space parcel A","Space parcel B",
- "Carrot","Corn","Pumpkin","Tomato"};
-static const unsigned char objectCategories[TS3ObjectCount]={1,1,1,1,1,1,1,1,1, 2,2,2,2,2,2,2, 3,3,3,3, 4,4,4, 5,5,5,5};
-static const char* const objectCategoryNames[]={"All","Crates & barrels","Toys","Treasure","Space","Food"};
+ "Carrot","Corn","Pumpkin","Tomato",
+ "Chicken","Pink pig","Brown pig","Cow","Goat","Cube bunny","Cube cat","Cube dino","Cube octopus",
+ "Mr. Wobbles","Plastic cow","Plastic elephant","Plastic giraffe","Plastic hippo","Plastic lion","Plastic owl","Jack-in-the-box","Toy phone",
+ "Red present","Polka-dot present","Striped present","Zurg target","Asteroid","Large asteroid","Gold rock","Toy capsule"};
+static const unsigned char objectCategories[TS3ObjectCount]={1,1,1,1,1,1,1,1,1, 2,2,2,2,2,2,2, 3,3,3,3, 4,4,4, 5,5,5,5, 6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6,6, 1,1,1,1, 4,4, 3, 2};
+static const char* const objectCategoryNames[]={"All","Crates & barrels","Toys","Treasure","Space","Food","Animals"};
+static constexpr int objectCategoryCount=sizeof(objectCategoryNames)/sizeof(*objectCategoryNames);
+static float objectTabsRight; // right edge of the last category button, for the renderer test
 static char objectSearch[41];static int objectCategory;static float objectsBottom=600;static bool objectSearchActive=true;
 // Fold letters to lowercase ASCII so "carre" finds "CarriÃ¨re" and "TNT" finds "tnt".
 static unsigned Fold(unsigned c){
@@ -537,27 +626,31 @@ static void SearchBox(bool blocked){
   draw->AddLine(P(980,198),P(994,212),cross,2*scale);draw->AddLine(P(994,198),P(980,212),cross,2*scale);}
 }
 static void ObjectsPage(){
- Heading("Objects","Spawn a carryable prop in front of your character.");
+ Heading("Objects","Spawn a prop or animal in front of your character.");
  static DWORD lastSeen;DWORD now=GetTickCount();bool resync=DWORD(now-lastSeen)>250;lastSeen=now;
  const bool keyboard=!NativeUI::ControllerActive(),blocked=settingsOpen||settingsSlide>0;
  if(resync||!keyboard||blocked){searchFocused=searchSelected=false;}
  PollSearch(resync||blocked);
  const float shift=keyboard?0.f:-56.f;
  if(keyboard)SearchBox(blocked);
+ // Seven buttons fill the row in some languages, so the side padding shrinks to fit 768.
+ float labels=0;for(int k=0;k<objectCategoryCount;++k)labels+=Width(objectCategoryNames[k]);
+ const float pad=Max(12.f,Min(36.f,(768-labels-10.f*(objectCategoryCount-1))/objectCategoryCount));
  float x=240;
- for(int k=0;k<6;++k){char id[24];wsprintfA(id,"object-category-%d",k);float w=Width(objectCategoryNames[k])+36;
+ for(int k=0;k<objectCategoryCount;++k){char id[24];wsprintfA(id,"object-category-%d",k);float w=Width(objectCategoryNames[k])+pad;
   if(Button(id,objectCategoryNames[k],x,240+shift,w,36,true,objectCategory==k)&&objectCategory!=k){objectCategory=k;pageScroll[3]=0;}
   x+=w+10;
  }
+ objectTabsRight=x-10;
  objectSearchActive=keyboard;
  const bool can=Ready()&&state.objectsReady&&!state.spawnPending;unsigned matches=0;
  for(unsigned i=0;i<TS3ObjectCount;++i)matches+=ObjectMatches(i);
  // One panel with dividers (like Teleport places): rounded cards per row cost
- // too many vertices once 27 objects scroll past.
+ // too many vertices once 49 objects scroll past.
  const float listTop=288+shift;
  if(matches)Panel(240,listTop,768,24+52.f*((matches+1)/2),"");
  unsigned shown=0;const float top=pageScroll[3]+68,bottom=pageScroll[3]+630;
- for(unsigned i=0;i<TS3ObjectCount;++i){if(!ObjectMatches(i))continue;
+ for(int category=1;category<objectCategoryCount;++category)for(unsigned i=0;i<TS3ObjectCount;++i){if(objectCategories[i]!=category||!ObjectMatches(i))continue;
   float ox=260+374.f*(shown%2),oy=listTop+12+52.f*(shown/2);++shown;
   // Off-screen rows keep their controller target but draw nothing.
   if(oy+44<top||oy>bottom){if(Hit(objectNames[i],ox+250,oy+5,94,34,can))Send(TS3CheatSpawnObject,i);continue;}
@@ -566,9 +659,9 @@ static void ObjectsPage(){
   if((shown-1)/2<(matches-1)/2)Rule(ox,oy+46,344); // no divider under the last row
  }
  float end=listTop+24+52.f*((shown+1)/2);
- if(!shown){Text(240,listTop+16,"No objects match your search.",Nunito18,muted,768);end=listTop+56;}
+ if(!shown){Note(240,listTop+16,"No objects match your search.",Nunito18,muted,768);end=listTop+56;}
  if(Button("clear-objects","Clear spawned objects",240,end+8,256,40,Ready()&&state.objectsReady&&!state.spawnPending&&state.spawnedObjects>0))Send(TS3CheatClearObjects);
- {char count[128];wsprintfA(count,Localization::Get("%u spawned objects"),state.spawnedObjects);Text(520,end+16,count,Nunito18,muted,488);}
+ {char count[128];wsprintfA(count,Localization::Get("%u spawned objects"),state.spawnedObjects);Note(520,end+16,count,Nunito18,muted,488);}
  objectsBottom=end+8+40+24;
 }
 static void WeaponsPage(){
@@ -579,7 +672,7 @@ static void WeaponsPage(){
   Box(x,y,374,84,paper);Border(x,y,374,84);Icon(art[i],x+14,y+22,40);Text(x+66,y+15,names[i],Nunito18,ink,164);Text(x+66,y+45,owned?"Available":"Not added",Nunito18,muted);
   if(Button(names[i],owned?"Equip":"Add & equip",x+238,y+26,122,32,Ready()&&state.toyBox&&state.movementReady))Send(TS3CheatEquipWeapon,i+1);
  }
- Text(240,592,"Added weapons stay unlocked when you save.",Nunito18,muted);
+ Note(240,592,"Added weapons stay unlocked when you save.",Nunito18,muted);
 }
 static void NpcsPage(){
  Heading("NPCs","Choose a character, outfit or enemy variant.");
@@ -611,8 +704,8 @@ static void NpcsPage(){
   }else Text(x+18,y+64,i==1?"A little green visitor":i==2?"An enchanted companion":"An enemy from Sid's Haunted House",Nunito18,muted);
  }
  if(Button("clear-npcs","Clear spawned NPCs",240,666,256,42,Ready()&&state.npcsReady&&!state.npcPending&&state.spawnedNpcs>0))Send(TS3CheatClearNpcs);
- char count[128];wsprintfA(count,Localization::Get("%u spawned NPCs"),state.spawnedNpcs);Text(526,675,count,Nunito18,muted);
- Text(240,710,"Clear removes only NPCs spawned through this menu.",Nunito18,muted,768);
+ char count[128];wsprintfA(count,Localization::Get("%u spawned NPCs"),state.spawnedNpcs);Note(526,675,count,Nunito18,muted);
+ Note(240,710,"Clear removes only NPCs spawned through this menu.",Nunito18,muted,768);
 }
 // Settings live in the registry (HKCU\Software\TS3ModMenu); no settings file. advapi32 is loaded
 // at runtime like the System-theme check above.
@@ -639,6 +732,9 @@ static void WriteSettingsFile(const WCHAR* path,const WCHAR* theme,const WCHAR* 
 static void SavePreferences(){if(!prefsStore)return;
  const WCHAR* value=theme==1?L"Dark":theme==2?L"System":L"Light";const WCHAR* lang=Localization::codes[Localization::language];
  bool saved=SetPrefText(L"Theme",value);saved=SetPrefText(L"Language",lang)&&saved;saved=SetPrefNumber(L"OpenKey",DWORD(openKey))&&saved;saved=SetPrefNumber(L"OpenButton",DWORD(openButton))&&saved;
+ // Flight speed and the Debug switch live only in the registry; the fallback file keeps just the four settings above.
+ SetPrefNumber(L"FlightSpeed",flightSpeedPref);
+ SetPrefNumber(L"DebugCategory",debugCategory?1:0);
  WCHAR path[MAX_PATH];if(!SettingsFile(path,L"ModMenu.ini"))return;
  if(saved){if(FileExists(path))DeleteFileW(path);return;}   // registry holds everything: no file
  WriteSettingsFile(path,value,lang,openKey,openButton);     // registry unavailable: keep them in ModMenu.ini
@@ -656,6 +752,42 @@ static void MigrateSettingsFiles(){
  else WriteSettingsFile(path,value,lang,int(key),int(button));
  DeleteFileW(old);
 }
+// Debug: levels and maps the game has but never uses, shown only when Settings > Advanced > Debug category is on.
+// A filtered list like Objects. Items are WorldTravel's debug worlds: worlds the PC game never loads (travel
+// never saves). The list goes filter group by group, so each filter's items stay together under All.
+static int debugFilter=0;
+static void DebugPage(){
+ Heading("Debug","Levels and maps that are in the game but never used. Some were never finished.");
+ const char* filters[]={"All","Toy Box","Story","Wii","PS3","Sets","Developer"};
+ const char* names[]={"Stunt Park world","Skate Park world","Trendy town","Train Rescue train","Buzz flight",
+  "Shooting Gallery","Test playground","Model viewer","Empty test map","Trendy town, no AI","Trendy town, no buildings",
+  "Story mode hub","Story game board","Enchanted Glen outside","Haunted House outside","Space Port outside",
+  "Andy's room set","Andy's hallway set","Buzz's planet set","Woody and Bullseye's train","Bonnie's house set","Bonnie's house set 2",
+  "Peter's test map","Teeny Racer ring test"};
+ const int group[]={1,1,1,3,3,4,6,6,6,1,1,2,2,5,5,5,5,5,5,5,5,5,6,6};   // filter each item belongs to
+ const int groups=int(sizeof(filters)/sizeof(filters[0]));
+ static_assert(sizeof(names)/sizeof(names[0])==TS3DebugItemCount&&sizeof(group)/sizeof(group[0])==TS3DebugItemCount,"debug item names must match the backend table");
+ float x=240;
+ for(int k=0;k<groups;++k){char id[24];wsprintfA(id,"debug-filter-%d",k);float w=Width(filters[k])+36;
+  if(Button(id,filters[k],x,184,w,36,true,debugFilter==k)&&debugFilter!=k){debugFilter=k;pageScroll[8]=0;}
+  x+=w+10;
+ }
+ const bool can=Ready()&&state.debugReady;unsigned matches=0;
+ for(unsigned i=0;i<TS3DebugItemCount;++i)matches+=!debugFilter||group[i]==debugFilter;
+ const float listTop=232;
+ Panel(240,listTop,768,24+52.f*((matches+1)/2),"");
+ unsigned shown=0;
+ for(int g=1;g<groups;++g)for(unsigned i=0;i<TS3DebugItemCount;++i){if(group[i]!=g||(debugFilter&&g!=debugFilter))continue;
+  float ox=260+374.f*(shown%2),oy=listTop+12+52.f*(shown/2);++shown;char id[32];wsprintfA(id,"debug-item-%u",i);
+  const bool here=state.debugWorld==int(i);
+  Text(ox,oy+10,names[i],Nunito18,can&&!here?ink:muted,236);
+  if(Button(id,"Go",ox+250,oy+5,94,34,can&&!here)){Send(TS3CheatDebugItem,i);if(pending)closeAfterWorldTravel=true;}
+  if((shown-1)/2<(matches-1)/2)Rule(ox,oy+46,344);
+ }
+ const float end=listTop+24+52.f*((matches+1)/2);
+ debugBottom=Paragraph(240,end+16,can||!Ready()?"Nothing is saved first. To leave a hidden world, quit to the main menu from the pause menu.":"Debug items are available during gameplay.",768)+16;KeepClear(240,end+16,768,debugBottom-end-32);
+}
+static void Star(float x,float y,float size,ImU32 color=IM_COL32(243,191,46,110));
 static void SettingsDrawer(){
  if(settingsSlide<=0)return;
  drawingSettings=true;
@@ -683,9 +815,12 @@ static void SettingsDrawer(){
  // Scroll the body; keep its title and close button fixed.
  float baseOy=oy;ImVec2 mouse=ImGui::GetIO().MousePos;
  // Controls card: 6 controller rows or 5 keyboard rows; everything below follows it.
- const bool usingPad=NativeUI::ControllerActive()||capture==2;const float cardH=usingPad?344.f:312.f,shift=cardH-344.f;
+ const bool usingPad=(NativeUI::ControllerActive()&&capture!=1)||capture==2;const float cardH=usingPad?344.f:312.f,shift=cardH-344.f;
+ // Advanced card (Debug switch) sits between Controls and About; About moves down by its height.
+ const float advancedH=Paragraph(0,0,"Adds a Debug category with levels and maps that are in the game but never used.",338,false)+72,about=shift+advancedH+67;   // 22 px to the About heading, like every card
+ const float support=80;   // Ko-fi card under the version; Team and Credits move down by its height
  // Keep in step with the drawing below: Team (two members), then Credits: Menu artwork and three one-line credits.
- float creditEnd=Paragraph(x+36,973+shift,"Creator, feature direction and interface design.",338,false)+12;
+ float creditEnd=Paragraph(x+36,973+about+support,"Creator, feature direction and interface design.",338,false)+12;
  creditEnd=Paragraph(x+36,creditEnd+30,"Community support and beta testing.",338,false)+18+36+30;
  creditEnd=Paragraph(x+36,creditEnd,"Robot, Fairy and Gargoyle portraits, cut out from game scenes.",338,false)+18+76+76+58;
  const float maxScroll=Max(0.f,creditEnd+24-672);
@@ -708,13 +843,14 @@ static void SettingsDrawer(){
 
  // Controls: the key (mouse/keyboard) or controller button that opens and closes the menu.
  if(capture==1){
+  int& target=openKey;
   for(int vk=1;vk<256;++vk){bool down=(GetAsyncKeyState(vk)&0x8000)!=0;
    if(down&&!captureHeld[vk]&&vk>=0x08&&!(vk>=0x10&&vk<=0x12)){
     if(vk==VK_ESCAPE){capture=0;break;}
     // A key event between Windows down and up cancels the Start menu (same dummy-key method as PowerToys).
     if(vk==VK_LWIN||vk==VK_RWIN){INPUT dummy[2]={};dummy[0].type=dummy[1].type=INPUT_KEYBOARD;dummy[0].ki.wVk=dummy[1].ki.wVk=0xFF;dummy[1].ki.dwFlags=KEYEVENTF_KEYUP;SendInput(2,dummy,sizeof(INPUT));}
-    const char* why=vk==openKey?nullptr:KeyConflict(vk);
-    if(why){captureNote=why;captureNoteTick=GetTickCount();}else{openKey=vk;capture=0;SavePreferences();break;}}
+    const char* why=vk==target?nullptr:KeyConflict(vk);
+    if(why){captureNote=why;captureNoteTick=GetTickCount();}else{target=vk;capture=0;SavePreferences();break;}}
    captureHeld[vk]=down;}
  }else if(capture==2){
   WORD pressed=NativeUI::PadPressed();
@@ -752,12 +888,25 @@ static void SettingsDrawer(){
   const char* what[]={"Open / close menu","Close menu","Select","Adjust slider","Scroll"};
   for(int i=0;i<5;++i){Text(x+36,543+32.f*i,keys[i],Nunito18,muted,124);Text(x+168,543+32.f*i,what[i],Nunito18,ink,216);}
  }
- Text(x+24,766+shift,"ABOUT",Lilita30,ink,362);
- Box(x+20,811+shift,380,creditEnd-811-shift,paper,10);Border(x+20,811+shift,380,creditEnd-811-shift);
- Text(x+36,829+shift,"Toy Story 3 Mod Menu",Nunito22,ink,344);
- char version[64];wsprintfA(version,Localization::Get("Version %s"),TS3_MENU_VERSION);Text(x+36,861+shift,version,Nunito18,muted);
- Text(x+36,907+shift,"Team",Nunito22,ink,344);
- Text(x+36,943+shift,"Hqyd3nr",Nunito18,ink);float cy=Paragraph(x+36,973+shift,"Creator, feature direction and interface design.",338)+12;
+ Text(x+24,766+shift,"ADVANCED",Lilita30,ink,362);
+ Box(x+20,811+shift,380,advancedH,paper,10);Border(x+20,811+shift,380,advancedH);
+ Text(x+36,825+shift,"Debug category",Nunito22,ink,240);
+ // In the Shooting Gallery only Debug works, so it can't be turned off there.
+ const bool galleryLock=state.gameReady&&state.place==1;
+ if(Toggle("debug-category",x+336,827+shift,debugCategory||galleryLock,!galleryLock,galleryLock)){debugCategory=!debugCategory;SavePreferences();}
+ Paragraph(x+36,869+shift,"Adds a Debug category with levels and maps that are in the game but never used.",338);
+ Text(x+24,766+about,"ABOUT",Lilita30,ink,362);
+ Box(x+20,811+about,380,creditEnd-811-about,paper,10);Border(x+20,811+about,380,creditEnd-811-about);
+ Text(x+36,829+about,"Toy Story 3 Mod Menu",Nunito22,ink,344);
+ char version[64];wsprintfA(version,Localization::Get("Version %s"),TS3_MENU_VERSION);Text(x+36,861+about,version,Nunito18,muted);
+ // Ko-fi card: gold-tinted like the night-sky stars, and only text. A button would have to open a browser,
+ // which drops a fullscreen game to the desktop.
+ const float card=899+about;
+ Box(x+32,card,356,66,Mix(paper,gold,dark?.16f:.13f),10);draw->AddRect(P(x+32,card),P(x+388,card+66),Mix(paper,gold,.6f),10*scale,0,scale);
+ Star(x+65,card+35,17,gold);
+ Text(x+94,card+9,"Support the mod",Lilita20,ink,280);Text(x+94,card+37,"ko-fi.com/hqyd3nr",Nunito18,muted,280);
+ Text(x+36,907+about+support,"Team",Nunito22,ink,344);
+ Text(x+36,943+about+support,"Hqyd3nr",Nunito18,ink);float cy=Paragraph(x+36,973+about+support,"Creator, feature direction and interface design.",338)+12;
  Text(x+36,cy,"RichiePlayz2593",Nunito18,ink);cy=Paragraph(x+36,cy+30,"Community support and beta testing.",338)+18;
  Text(x+36,cy,"Credits",Nunito22,ink,344);cy+=36;
  Text(x+36,cy,"Menu artwork",Nunito18,ink);cy=Paragraph(x+36,cy+30,"Robot, Fairy and Gargoyle portraits, cut out from game scenes.",338)+18;
@@ -784,9 +933,9 @@ static void SettingsDrawer(){
  for(unsigned i=firstDrawerVertex;i<NativeUI::vertexCount;++i){auto& c=NativeUI::vertices[i].color;c=(c&0xffffff)|(unsigned(float(c>>24)*opacity+.5f)<<24);}
  draw->PopClipRect();drawingSettings=false;
 }
-static void Star(float x,float y,float size){
+static void Star(float x,float y,float size,ImU32 color){
  const float points[10][2]={{0,-1},{.235f,-.324f},{.951f,-.309f},{.38f,.124f},{.588f,.809f},{0,.4f},{-.588f,.809f},{-.38f,.124f},{-.951f,-.309f},{-.235f,-.324f}};
- for(int i=0;i<10;++i){int j=(i+1)%10;draw->AddTriangleFilled(P(x,y),P(x+points[i][0]*size,y+points[i][1]*size),P(x+points[j][0]*size,y+points[j][1]*size),IM_COL32(243,191,46,110));}
+ for(int i=0;i<10;++i){int j=(i+1)%10;draw->AddTriangleFilled(P(x,y),P(x+points[i][0]*size,y+points[i][1]*size),P(x+points[j][0]*size,y+points[j][1]*size),color);}
 }
 static void Gear(float x,float y){
  for(int i=0;i<4;++i){const float dx[]={1,0,.707107f,.707107f},dy[]={0,1,.707107f,-.707107f};draw->AddLine(P(x-dx[i]*12,y-dy[i]*12),P(x+dx[i]*12,y+dy[i]*12),muted,5*scale);}
@@ -796,7 +945,7 @@ void Preload(OverlayHost::Runtime* runtime){Assets(runtime);}
 // When the game last reported gameplay. A report that is only late because of one long frame (the game
 // was busy, not in a loading screen) keeps the last good state for up to 3 s instead of closing the menu.
 static DWORD readyTick;
-void Opened(OverlayHost::Runtime*){readyTick=GetTickCount();capture=0;NativeUI::PadCapture(false);themeSeen=false;for(auto& m:motions)m={};pending=0;closeAfterPictomaticAdd=false;localMessage[0]=0;titleDragging=false;}
+void Opened(OverlayHost::Runtime*){readyTick=GetTickCount();capture=0;NativeUI::PadCapture(false);themeSeen=false;for(auto& m:motions)m={};pending=0;closeAfterPictomaticAdd=closeAfterWorldTravel=false;localMessage[0]=0;titleDragging=false;}
 void Closed(OverlayHost::Runtime*){titleDragging=false;capture=0;NativeUI::PadCapture(false);}
 static void LoadPreferences(){
  if(prefsLoaded)return;prefsLoaded=true;if(!prefsStore)return;
@@ -811,6 +960,10 @@ static void LoadPreferences(){
  for(int i=0;i<Localization::count;++i)if(lstrcmpiW(lang,Localization::codes[i])==0)Localization::language=i;
  openKey=key==VK_TAB||(key<256&&!KeyConflict(int(key)))?int(key):VK_TAB;
  openButton=button>0&&button<0x10000&&PadIndex(WORD(button))>=0?WORD(button):WORD(1);
+ DWORD speed=15,debug=0;
+ if(registry){PrefNumber(L"FlightSpeed",speed);PrefNumber(L"DebugCategory",debug);}
+ debugCategory=debug==1;
+ flightSpeedPref=speed>=1&&speed<=200?speed:15;
 }
 int OpenKey(){LoadPreferences();return openKey;}
 // The open key or button by name, in English, for the session log ("Tab key", "D-pad Up").
@@ -866,8 +1019,10 @@ void Draw(OverlayHost::Runtime* runtime){
    // Zurg and Player > Character switch in place: the menu stays open for them.
    if(state.teleportPending&&pendingAction!=TS3CheatZurgTransform&&pendingAction!=TS3CheatSwitchCharacter)OverlayHost::Close("teleporting");
    bool closePictomatic=closeAfterPictomaticAdd&&state.lastCommandId==pending&&state.result==TS3CheatOk;
-   pending=0;closeAfterPictomaticAdd=false;
+   bool closeWorld=closeAfterWorldTravel&&state.lastCommandId==pending&&state.result==TS3CheatOk;
+   pending=0;closeAfterPictomaticAdd=closeAfterWorldTravel=false;
    if(closePictomatic){OverlayHost::Close("Pict-O-Matic added");return;}
+   if(closeWorld){OverlayHost::Close("going to another level");return;}
   }
  }
  else if(!got)state.gameReady=state.currencyReady=state.savedPosition=0;
@@ -896,7 +1051,9 @@ void Draw(OverlayHost::Runtime* runtime){
  Box(208,68,831,562,IM_COL32(201,227,246,255),0);
  draw->PushClipRect(P(209,68),P(1039,630),true);
  if(shading)draw->AddRectFilledMultiColor(P(209,68),P(1039,630),IM_COL32(255,255,255,dark?5:28),IM_COL32(255,255,255,dark?5:28),IM_COL32(38,83,135,10),IM_COL32(38,83,135,10));
- if(dark){for(int row=0;row<5;++row)for(int col=0;col<7;++col)Star(238+128.f*col+(row%2?40.f:0.f),97+126.f*row,9.f+float((row+col)%3)*3.f);}
+ textAreaFrame=1-textAreaFrame;textAreaCount[textAreaFrame]=0;
+ if(dark){for(int row=0;row<5;++row)for(int col=0;col<7;++col){const float x=238+128.f*col+(row%2?40.f:0.f),y=97+126.f*row,size=9.f+float((row+col)%3)*3.f;
+  const float shown=Animate("star",16+row*7+col,BehindText(x,y,size)?0.f:1.f);if(shown>0)Star(x,y,size,IM_COL32(243,191,46,int(110*shown+.5f)));}}
  else for(int row=-1;row<2;++row)for(int col=-1;col<3;++col){float x=208+480.f*col,y=69+420.f*row;ImU32 cloud=IM_COL32(234,245,253,255);
   draw->AddCircleFilled(P(x+70,y+92),30*scale,cloud);draw->AddCircleFilled(P(x+112,y+70),42*scale,cloud);draw->AddCircleFilled(P(x+160,y+88),34*scale,cloud);
   draw->AddEllipseFilled(P(x+115,y+112),ImVec2(92*scale,26*scale),cloud);
@@ -907,28 +1064,41 @@ void Draw(OverlayHost::Runtime* runtime){
  Border(0,0,1040,680);Rule(208,68,832);draw->AddLine(P(208,0),P(208,680),line,scale);
  // Beta builds (MenuVersion.h says "Beta") show a small Beta label above the title; releases don't.
  Icon(GameLogo,18,10,48);if(BetaBuild()){Text(79,4,"Beta",Lilita20,IM_COL32(229,165,10,255));Text(78,25,"Mods",Lilita30);}else Text(78,17,"Mods",Lilita30);
- const char* tabs[]={"Player","Currency","Teleport","Objects","Weapons","NPCs","Vehicles","World"};const IconIndex art[]={PlayerActions,Coins,Teleport,Tools,Weapons,NpcTown,VehicleMini,WorldCategory};
- if((page==1||page==4||page==7)&&!state.toyBox)page=0;
+ const char* tabs[]={"Player","Currency","Teleport","Objects","Weapons","NPCs","Vehicles","World","Debug"};const IconIndex art[]={PlayerActions,Coins,Teleport,Tools,Weapons,NpcTown,VehicleMini,WorldCategory,SkeletonKey};
+ // Shooting Gallery: only Debug works there (no player character to use). Other Debug worlds ("???"): nothing is
+ // locked. Elsewhere Currency, Weapons and World are Toy Box only.
+ const bool gallery=state.gameReady&&state.place==1,hidden=state.gameReady&&state.place==2;
+ auto Unlocked=[&](int i){return gallery?i==8:hidden||(i!=1&&i!=4&&i!=7)||state.toyBox;};
+ if(gallery)page=8;else if(!Unlocked(page))page=0;
+ if(page==8&&!debugCategory&&!gallery)page=0;
  Text(240,23,"Mod menu",Nunito18,muted,154);Text(402,23,"/",Nunito18,muted);Text(424,23,tabs[page],Nunito18,ink,370);
- Box(814,20,128,30,dark?IM_COL32(46,65,94,255):IM_COL32(224,235,247,255),6);const char* mode=state.gameReady?(state.toyBox?"Toy Box":"Story Mode"):"No game";Text(822,22,mode,Nunito18,muted,112);
+ // The mode badge grows to the left for a longer name ("Shooting Gallery"); the name is centred.
+ const char* mode=!state.gameReady?"No game":gallery?"Shooting Gallery":hidden?"???":state.toyBox?"Toy Box":"Story Mode";
+ const float modeW=Max(128.f,Width(mode)+16);
+ Box(942-modeW,20,modeW,30,dark?IM_COL32(46,65,94,255):IM_COL32(224,235,247,255),6);Text(942-modeW/2-Min(Width(mode),modeW-16)/2,22,mode,Nunito18,muted,modeW-16);
  if(Hit("settings-cog",966,14,48,40)){SetSettings(true);titleDragging=false;localMessage[0]=0;}if(settingsOpen||ImGui::IsItemHovered())Box(966,14,48,40,IM_COL32(207,225,247,255),8);Gear(990,34);
  Text(20,90,"CATEGORIES",Nunito18,muted);
- for(int i=0;i<8;++i){float y=126+60.f*i;bool available=(i!=1&&i!=4&&i!=7)||state.toyBox;bool click=Hit(tabs[i],12,y,184,52,available);
-  if(!available)Box(12,y,184,52,IM_COL32(224,231,239,255),6);
-  else if(i==page||ImGui::IsItemHovered())Box(12,y,184,52,i==page?IM_COL32(207,225,247,255):IM_COL32(218,234,250,255),6);
-  if(available&&i==page)Box(12,y+12,3,28,blue,1);
-  if(available){if(i==6&&icons[VehicleMini])draw->AddImage(icons[VehicleMini].ImGuiRef(),P(24,y+26-9.7895f),P(60,y+26+9.7895f),ImVec2(0.058594f,0.246094f),ImVec2(0.949219f,0.730469f));
+ // Debug, when it's on, follows World like the other categories.
+ const int tabCount=debugCategory||gallery?9:8;const float tabH=52,mid=tabH/2;
+ for(int i=0;i<tabCount;++i){float y=126+60.f*i;bool available=Unlocked(i);bool click=Hit(tabs[i],12,y,184,tabH,available);
+  if(!available)Box(12,y,184,tabH,IM_COL32(224,231,239,255),6);
+  else if(i==page||ImGui::IsItemHovered())Box(12,y,184,tabH,i==page?IM_COL32(207,225,247,255):IM_COL32(218,234,250,255),6);
+  if(available&&i==page)Box(12,y+mid-14,3,28,blue,1);
+  // In the Shooting Gallery the lock sits small beside the name, so "Toy Box & Story Mode only" gets the whole width.
+  const bool compact=!available&&gallery&&i!=1&&i!=4&&i!=7;
+  if(available){if(i==6&&icons[VehicleMini])draw->AddImage(icons[VehicleMini].ImGuiRef(),P(24,y+mid-9.7895f),P(60,y+mid+9.7895f),ImVec2(0.058594f,0.246094f),ImVec2(0.949219f,0.730469f));
   // World planet art carries a wide glow; crop to it and draw at the car's width so it reads the same size.
-  else if(i==7&&icons[WorldCategory])draw->AddImage(icons[WorldCategory].ImGuiRef(),P(24,y+26-14.069f),P(58,y+26+14.069f),ImVec2(0.046875f,0.125f),ImVec2(0.953125f,0.875f));else Icon(art[i],24,y+12,28);}else Icon(Lock,20,y+8,36);Text(64,y+(available?13:2),tabs[i],Nunito18,!available?IM_COL32(133,146,162,255):i==page?blue:ink,128);
-  if(!available)Text(64,y+27,"Toy Box only",Nunito18,IM_COL32(133,146,162,255),128);if(click){page=i;localMessage[0]=0;}
+  else if(i==7&&icons[WorldCategory])draw->AddImage(icons[WorldCategory].ImGuiRef(),P(24,y+mid-14.069f),P(58,y+mid+14.069f),ImVec2(0.046875f,0.125f),ImVec2(0.953125f,0.875f));else Icon(art[i],24,y+mid-14,28);}else if(compact)Icon(Lock,20,y+3,22);else Icon(Lock,20,y+mid-18,36);
+  Text(compact?46.f:64.f,y+(available?mid-13:mid-24),tabs[i],Nunito18,!available?IM_COL32(133,146,162,255):i==page?blue:ink,128);
+  if(!available)Text(compact?22.f:64.f,y+mid+1,compact?"Toy Box & Story Mode only":"Toy Box only",Nunito18,IM_COL32(133,146,162,255),compact?170.f:128.f);if(click){page=i;localMessage[0]=0;}
  }
  NativeUI::NavHome(tabs[page]);
- const float contentBottom[]={886,500,1182,600,630,746,620,440};float maxScroll=Max(0.f,(page==3?objectsBottom:contentBottom[page]+(page==0&&ZurgHint()?52.f:0.f))-630);
+ const float contentBottom[]={886,500,1482+teleportShift,600,630,746,620,440,debugBottom};float maxScroll=Max(0.f,(page==3?objectsBottom:contentBottom[page]+(page==0&&ZurgHint()?52.f:0.f))-630);
  float wheel=0;ImVec2 pointer=ImGui::GetIO().MousePos;
  if(!settingsOpen&&settingsSlide==0){wheel=NativeUI::ControllerScroll();if(pointer.x>=P(208,0).x&&pointer.x<P(1040,0).x&&pointer.y>=P(0,68).y&&pointer.y<P(0,630).y)wheel+=ImGui::GetIO().MouseWheel;}
  pageScroll[page]=Max(0.f,Min(maxScroll,pageScroll[page]-wheel*48));
  draw->PushClipRect(P(209,68),P(1039,630),true);float contentOy=oy;oy-=pageScroll[page]*scale;
- if(page==0)PlayerPage();else if(page==1)CurrencyPage();else if(page==2)TeleportPage();else if(page==3)ObjectsPage();else if(page==4)WeaponsPage();else if(page==5)NpcsPage();else if(page==6)VehiclesPage();else if(page==7)WorldPage();
+ if(page==0)PlayerPage();else if(page==1)CurrencyPage();else if(page==2)TeleportPage();else if(page==3)ObjectsPage();else if(page==4)WeaponsPage();else if(page==5)NpcsPage();else if(page==6)VehiclesPage();else if(page==7)WorldPage();else if(page==8)DebugPage();
  oy=contentOy;draw->PopClipRect();
  if(maxScroll>0){
   // Match the Settings track, rounded handle and pointer dragging.
@@ -941,7 +1111,7 @@ void Draw(OverlayHost::Runtime* runtime){
  Rule(208,630,832);
  if(localMessage[0]&&DWORD(GetTickCount()-localMessageTick)>=4000)localMessage[0]=0;
  char keyText[48],unavailable[160];KeyName(openKey,keyText,48);wsprintfA(unavailable,Localization::Get("Mod controls are unavailable. Press %s to close."),keyText);
- const char* message=localMessage[0]?localMessage:pending?"Applying...":!api?unavailable:state.teleportPending?"Travelling to your remembered position...":!state.gameReady?"":state.status[0]?state.status:"Ready. Changes apply to your current character.";
+ const char* message=localMessage[0]?localMessage:pending?"Applying...":!api?unavailable:state.teleportPending?"Travelling to your remembered position...":!state.gameReady?"":state.status[0]?state.status:state.place==1?"Ready. Only Debug works in the Shooting Gallery.":"Ready. Changes apply to your current character.";
  // Keep a long status inside the footer instead of drawing over the frame.
  bool warning=localMessage[0]||!api||(!pending&&!state.teleportPending&&state.gameReady&&state.status[0]&&state.result!=TS3CheatNone&&state.result!=TS3CheatOk&&state.result!=TS3CheatBusy);
  if(warning)Icon(Warning,240,643,24);
@@ -962,8 +1132,10 @@ void Draw(OverlayHost::Runtime* runtime){
 }
 #ifdef UI_SELF_TEST
 float TestPageScroll(){return pageScroll[page];}
+float TestTextWidth(const char* text){return Width(text);}
 void TestObjectFilter(const char* text,int category){lstrcpynA(objectSearch,text,41);searchCaret=lstrlenA(objectSearch);objectCategory=category;pageScroll[3]=0;}
 bool TestSearchFocused(){return searchFocused;}
+float TestObjectTabsRight(){return objectTabsRight;}
 void TestPointAt(float x,float y){NativeUI::TestHover(x<0?ImVec2(-1000,-1000):P(x,y));}
 bool TestSearchEditing(){
  auto set=[](const char* t){lstrcpynA(objectSearch,t,41);searchSelected=false;searchCaret=lstrlenA(objectSearch);};
@@ -1057,6 +1229,7 @@ bool TestScrollEdges(){
 }
 void TestLanguage(int value){Localization::language=value;prefsLoaded=true;prefsStore=false;settingsScroll=0;languageOpen=false;}
 void TestCreditsScroll(){settingsScroll=300;}
+void TestSettingsBottom(float above){settingsScroll=above<0?100000:Max(0.f,testScrollLimit-above);}   // above<0: the end (the drawer clamps it)
 void TestLanguageDropdown(){languageOpen=true;settingsScroll=0;}
 bool TestLocalization(){
  for(int lang=0;lang<Localization::count;++lang){Localization::language=lang;
@@ -1070,7 +1243,8 @@ bool TestLocalization(){
  NativeUI::TestPointer(P(720,292),true,false);SettingsDrawer();NativeUI::TestPointer(P(720,292),false,true);SettingsDrawer();if(languageOpen||Localization::language!=1)return false;
  Localization::language=0;NativeUI::TestPointer(ImVec2(-1000,-1000),false,false);return true;
 }
-void TestSelectPage(int value){page=value==6?0:value==7?6:value==8?7:value;settingsOpen=value==6;settingsSlide=settingsFrom=settingsOpen?1.f:0.f;settingsTick=GetTickCount();}
+void TestDebugCategory(bool on){debugCategory=on;}
+void TestSelectPage(int value){page=value==6?0:value==7?6:value==8?7:value==9?8:value;settingsOpen=value==6;settingsSlide=settingsFrom=settingsOpen?1.f:0.f;settingsTick=GetTickCount();}
 const char* TestKeyConflict(int vk){return KeyConflict(vk);}
 void TestTheme(int value){prefsLoaded=true;theme=value;themePoll=0;themeSeen=false;NativeUI::EndReveal();}
 void TestAnimatedTheme(int value){theme=value;themeOrigin=P(870,300);themeOriginSet=true;}

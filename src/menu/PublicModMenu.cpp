@@ -212,7 +212,7 @@ static DWORD WINAPI Init(void*){
  if(*(void**)(A(0x7ae830)+17*8)!=(void*)A(0x561870) || *(void**)(A(0x7ae830)+20*8)!=(void*)A(0x5567e0) ||
     *(void**)(A(0x7d7bd8)+16*8)!=(void*)A(0x439020) || *(void**)(A(0x7d7bd8)+17*8)!=(void*)A(0x439b00) ||
     *(void**)(A(0x7608c0)+16*8)!=(void*)A(0x50240)){
-  Log(TS3_PRIVATE_TEXT("Unsupported build: no hooks installed"));return 0;
+  Log("Unsupported build: no hooks installed");return 0;
  }
  Slot(0x7ae830,20,0x5567e0,(void*)End,&actorEnd);
  Slot(0x7ae9e8,20,0x5567e0,(void*)End,&actorEnd);   // Bullseye's actor class: same end update
@@ -239,5 +239,6 @@ BOOL WINAPI DllMain(HINSTANCE h,DWORD reason,LPVOID){
  if(reason==DLL_PROCESS_ATTACH){DisableThreadLibraryCalls(h);
  Diagnostics::Start();   // crash handler and session log first, before anything else can go wrong
  CheatNativeLoader::Install();
+ module=(BYTE*)GetModuleHandleW(0);CheatMenuBridge::GallerySound::Install();   // before the game reads its sound bank table
  HANDLE thread=CreateThread(0,0,Init,0,0,0);if(thread)CloseHandle(thread);}return TRUE;
 }

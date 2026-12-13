@@ -51,7 +51,9 @@ static bool ReadSnapshot(TS3CheatSnapshot* out,uint32_t bytes){
 // the menu is a separate DLL.
 static bool Submit(const TS3CheatCommand* command,uint32_t bytes){
  if(!Open()||!command||bytes!=sizeof(TS3CheatCommand)||!command->id||!command->contextId||
-    command->action<TS3CheatFlightToggle||command->action>TS3CheatSwitchCharacter)return false;
+    command->action<TS3CheatFlightToggle||command->action>TS3CheatDebugItem)return false;
+ // Turning flight on may carry the remembered flight speed; 0 keeps the current one.
+ if(command->action==TS3CheatFlightToggle&&command->value!=0&&!(command->value>=1&&command->value<=200))return false;
  if(command->action==TS3CheatFlightSpeed&&!(command->value>=1&&command->value<=200))return false;
  if((command->action==TS3CheatAddCoins||command->action==TS3CheatAddPixar)&&
     (!command->amount||command->amount>0x7fffffffU))return false;
@@ -61,6 +63,8 @@ static bool Submit(const TS3CheatCommand* command,uint32_t bytes){
  if(command->action==TS3CheatSpawnVehicle&&command->amount>=TS3VehicleCount)return false;
  if(command->action==TS3CheatWorldSky&&command->amount>=4)return false;
  if(command->action==TS3CheatTeleportPlace&&command->amount>=TS3PlaceCount)return false;
+ if(command->action==TS3CheatTravelWorld&&command->amount>=TS3WorldCount)return false;
+ if(command->action==TS3CheatDebugItem&&command->amount>=TS3DebugItemCount)return false;
  if((command->action==TS3CheatRememberPosition||command->action==TS3CheatReturnPosition||command->action==TS3CheatClearPosition)&&command->amount>=6)return false;
  if(command->action==TS3CheatRunMultiplier&&!(command->value>=0.5f&&command->value<=5.f))return false;
  if(command->action==TS3CheatJumpMultiplier&&!(command->value>=0.5f&&command->value<=3.f))return false;
@@ -91,7 +95,7 @@ static bool BackupCurrency(const Context& c,DWORD id,int kind,unsigned int amoun
  Diagnostics::Write(ok?Diagnostics::Success:Diagnostics::Error,text);return ok;
 }
 static bool WriteBackup(const Context& c,DWORD id,int kind,unsigned int amount,const char* weapon){
- // Only on an explicit currency or weapon command, never while hidden or on a timer.
+ // Only on an explicit currency, weapon or toy capsule command, never while hidden or on a timer.
  WCHAR source[MAX_PATH],folder[MAX_PATH],saved[MAX_PATH],readme[MAX_PATH];
  DWORD n=GetEnvironmentVariableW(L"APPDATA",source,MAX_PATH);
  if(!n||n>MAX_PATH-80)return false;
@@ -120,7 +124,8 @@ static bool WriteBackup(const Context& c,DWORD id,int kind,unsigned int amount,c
  if(verify!=INVALID_HANDLE_VALUE)CloseHandle(verify);CloseHandle(input);
  if(!ok)return false;
  char text[1024];int length=wsprintfA(text,"Mod Menu save backup, made before adding currency.\r\nSlot: %d\r\nRequested change: add %u %s.\r\nThis is a full copy of your last saved game, including all slots and the shared profile. Anything not yet saved in the game is not included. The game was not forced to save.\r\nTo restore it, close the game, then copy this Saved Game file over the one in %%APPDATA%%\\Disney\\Toy Story 3 Complete Edition\\savedata.\r\nThis backup was checked byte for byte before the currency was added.\r\n",c.slot+1,amount,kind?"Pixar Balls":"coins");
- if(weapon)length=wsprintfA(text,"Mod Menu save backup, made before adding a weapon.\r\nSlot: %d\r\nWeapon: %s\r\nThe weapon is unlocked and equipped without spending currency. Save normally to keep it. This is a full copy of your last saved game, including all slots and the shared profile. Anything not yet saved in the game is not included.\r\nTo restore it, close the game, then copy this Saved Game file over the one in %%APPDATA%%\\Disney\\Toy Story 3 Complete Edition\\savedata.\r\nThis backup was checked byte for byte before the weapon was unlocked.\r\n",c.slot+1,weapon);
+ if(kind==3)length=wsprintfA(text,"Mod Menu save backup, made before spawning a toy capsule.\r\nSlot: %d\r\nCapsule item: %s\r\nPicking up the capsule unlocks this item, the same way the game's own capsules do. Save normally to keep it. This is a full copy of your last saved game, including all slots and the shared profile. Anything not yet saved in the game is not included.\r\nTo restore it, close the game, then copy this Saved Game file over the one in %%APPDATA%%\\Disney\\Toy Story 3 Complete Edition\\savedata.\r\nThis backup was checked byte for byte before the capsule was spawned.\r\n",c.slot+1,weapon);
+ else if(weapon)length=wsprintfA(text,"Mod Menu save backup, made before adding a weapon.\r\nSlot: %d\r\nWeapon: %s\r\nThe weapon is unlocked and equipped without spending currency. Save normally to keep it. This is a full copy of your last saved game, including all slots and the shared profile. Anything not yet saved in the game is not included.\r\nTo restore it, close the game, then copy this Saved Game file over the one in %%APPDATA%%\\Disney\\Toy Story 3 Complete Edition\\savedata.\r\nThis backup was checked byte for byte before the weapon was unlocked.\r\n",c.slot+1,weapon);
  HANDLE note=CreateFileW(readme,GENERIC_WRITE,FILE_SHARE_READ,0,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,0);if(note==INVALID_HANDLE_VALUE)return false;
  DWORD written=0;ok=WriteFile(note,text,length,&written,0)&&written==(DWORD)length;CloseHandle(note);return ok;
 }
@@ -167,7 +172,8 @@ static void Message(TS3CheatResult r,const char* text){
 static const char* Category(uint32_t action){
  switch(action){
  case TS3CheatFlightToggle:case TS3CheatFlightSpeed:return "Flight";
- case TS3CheatRememberPosition:case TS3CheatReturnPosition:case TS3CheatClearPosition:case TS3CheatTeleportPlace:return "Teleport";
+ case TS3CheatRememberPosition:case TS3CheatReturnPosition:case TS3CheatClearPosition:case TS3CheatTeleportPlace:case TS3CheatTravelWorld:return "Teleport";
+ case TS3CheatDebugItem:return "Debug";
  case TS3CheatAddCoins:case TS3CheatAddPixar:return "Currency";
  case TS3CheatGodToggle:return "Player";
  case TS3CheatSpawnObject:case TS3CheatClearObjects:return "Objects";
@@ -185,7 +191,7 @@ static const char* Category(uint32_t action){
 static const char* ActionName(uint32_t action){
  static const char* const names[]={"none","Flight toggle","Flight speed","Save position","Return to position","Add coins","Add Pixar Balls","God mode","Spawn object","Clear objects",
   "Walk speed toggle","Jump height toggle","Equip weapon","Spawn NPC","Clear NPCs","Zurg transformation","Freeze timers","Spawn vehicle","Change sky","Walk speed",
-  "Jump height","Clear position","Clear vehicles","Teleport to place","Buzz's laser","Switch character"};
+  "Jump height","Clear position","Clear vehicles","Teleport to place","Buzz's laser","Switch character","Go to","Go to"};
  return action<sizeof(names)/sizeof(names[0])?names[action]:"unknown";
 }
 #include "ModLogNames.h"
@@ -198,10 +204,14 @@ static void ExtrasFrame();
 #include "ModMovementWeapons.h"
 #include "ModZurg.h"
 #include "ModCharacter.h"
+#include "ModCallRelay.h"
+#include "ModWorldTravel.h"
+#include "ModGallerySound.h"
+#include "ModShootingGallery.h"
 #include "ModTimers.h"
 #include "ModZurgHud.h"
 #include "ModVehiclesWorld.h"
-static void ExtrasFrame(){PlayerObjects::Frame();WorldNpcs::Frame();ZurgTransform::Frame();CharacterSwitch::Frame();ZurgTransform::Retired::Frame();VehiclesWorld::Frame();}
+static void ExtrasFrame(){PlayerObjects::Frame();WorldNpcs::Frame();ZurgTransform::Frame();CharacterSwitch::Frame();ZurgTransform::Retired::Frame();VehiclesWorld::Frame();GalleryTrigger::Frame();}
 // Added coins and Pixar Balls arrive as a pickup you collect. Watch the balance until it reaches
 // the target, or stop waiting after 15 seconds without a change.
 static bool UpdatePendingCurrency(bool valid,const Context& c,DWORD now=GetTickCount()){
@@ -237,6 +247,8 @@ static void Execute(const TS3CheatCommand& command,const Context& c){
   case TS3CheatSpawnVehicle:wsprintfA(detail," (%s)",command.amount<TS3VehicleCount?LogNames::vehicles[command.amount]:"?");break;
   case TS3CheatWorldSky:wsprintfA(detail," (%s)",command.amount<4?LogNames::skies[command.amount]:"?");break;
   case TS3CheatTeleportPlace:wsprintfA(detail," (%s)",command.amount<TS3PlaceCount?LogNames::places[command.amount]:"?");break;
+  case TS3CheatTravelWorld:wsprintfA(detail," %s",command.amount<TS3WorldCount?LogNames::worlds[command.amount]:"?");break;
+  case TS3CheatDebugItem:wsprintfA(detail," %s",command.amount<TS3DebugItemCount?LogNames::debugItems[command.amount]:"?");break;
   }
   char text[160];wsprintfA(text,"[%s] Requested: %s%s",category,ActionName(command.action),detail);Diagnostics::Write(Diagnostics::Debug,text);
   Diagnostics::Action(text+lstrlenA(category)+3);}
@@ -272,7 +284,7 @@ static void Execute(const TS3CheatCommand& command,const Context& c){
   case TS3CheatGodToggle:PlayerObjects::Toggle(c);break;
   case TS3CheatSpawnObject:PlayerObjects::Request(c,command.amount);break;
   case TS3CheatFlightToggle:
-   if(enabled)Stop("[Flight] Turned off from the menu");else StartFlight(c.actor);
+   if(enabled)Stop("[Flight] Turned off from the menu");else{if(command.value>=1&&command.value<=200)speed=command.value;StartFlight(c.actor);}
    Message(TS3CheatOk,enabled?"Flight / noclip enabled.":"Flight / noclip disabled.");break;
   case TS3CheatFlightSpeed:
    if(!enabled){Message(TS3CheatInvalid,"Enable flight to adjust its speed.");break;}
@@ -284,6 +296,8 @@ static void Execute(const TS3CheatCommand& command,const Context& c){
    RegionTeleport::ReturnSlot(c,command.amount);break;
   case TS3CheatTeleportPlace:
    RegionTeleport::GoPlace(c,command.amount);break;
+  case TS3CheatTravelWorld:WorldTravel::Go(c,command.amount);break;
+  case TS3CheatDebugItem:WorldTravel::GoDebug(c,command.amount);break;
   case TS3CheatAddCoins:case TS3CheatAddPixar:{
    if(!c.currency){Message(TS3CheatNoGame,"Currency cheats are available during Toy Box gameplay.");break;}
    if(pendingKind>=0){Message(TS3CheatBusy,"Collect the previous currency pickup first.");break;}
@@ -327,12 +341,31 @@ static const char* NotReadyReason(void* actor){
  }__except(EXCEPTION_EXECUTE_HANDLER){}
  return "the game is loading or changing area";
 }
+// The Shooting Gallery has no player character ReadContext accepts, but Debug travel needs none: there the
+// menu opens with only Debug. Same player, save and game menu checks as ReadContext; no world checks.
+static bool InGallery(){return WorldTravel::ready&&WorldTravel::CurrentDebug()==WorldTravel::galleryItem;}
+static bool GalleryContext(void* actor,Context& c){
+ __try{
+  if(!actor||actor!=Player()||!InGallery())return false;
+  BYTE* save=*(BYTE**)A(0xb29a60);void* wm=*(void**)A(0xb2c760);
+  if(!save||!*(void**)(save+0x1a0)||!wm||NativeMenuOpen())return false;
+  const int slot=*(int*)(save+0x64);if(slot<0||slot>=16)return false;
+  c.actor=actor;c.handle=0;c.slot=slot;c.world=At<int>(wm,0x3080);c.worldManager=wm;c.saveData=*(void**)(save+0x1a0);
+  return true;
+ }__except(EXCEPTION_EXECUTE_HANDLER){return false;}
+}
+// Snapshot place: 1 in the Shooting Gallery, 2 in another Debug world, 0 anywhere else.
+static uint32_t Place(bool playing){
+ if(!playing||!WorldTravel::ready)return 0;
+ const int item=WorldTravel::CurrentDebug();return item==WorldTravel::galleryItem?1:item>=0?2:0;
+}
 static void Tick(void* actor){
  // Tab requests a single game-thread validation without opening or blocking input.
  if(InterlockedExchange(&probeRequested,0)&&DWORD(GetTickCount()-(DWORD)probeTick)<750){
-  Context probeContext;bool valid=ReadContext(actor,probeContext);
-  if(!valid){char text[128];wsprintfA(text,"[Menu] Not opened: %s",NotReadyReason(actor));Diagnostics::Write(Diagnostics::Info,text);}
-  TS3CheatSnapshot probe;for(unsigned i=0;i<sizeof(probe);++i)((volatile BYTE*)&probe)[i]=0;ReadSnapshot(&probe,sizeof(probe));probe.version=TS3MenuApiVersion;probe.tick=GetTickCount();probe.gameReady=valid;
+  Context probeContext;bool valid=ReadContext(actor,probeContext);const bool gallery=!valid&&GalleryContext(actor,probeContext);
+  if(!valid&&!gallery){char text[128];wsprintfA(text,"[Menu] Not opened: %s",NotReadyReason(actor));Diagnostics::Write(Diagnostics::Info,text);}
+  TS3CheatSnapshot probe;for(unsigned i=0;i<sizeof(probe);++i)((volatile BYTE*)&probe)[i]=0;ReadSnapshot(&probe,sizeof(probe));probe.version=TS3MenuApiVersion;probe.tick=GetTickCount();probe.gameReady=valid||gallery;probe.place=Place(valid||gallery);
+  const uint32_t probePlace=probe.place;
   probe.toyBox=valid&&probeContext.toyBox;probe.currencyReady=valid&&probeContext.currency;probe.coins=probeContext.coins;probe.pixar=probeContext.pixar;probe.movementReady=MovementWeapons::ready;
   probe.slot=valid?probeContext.slot:-1;
   probe.runMultiplier=MovementWeapons::fast?MovementWeapons::runMultiplier:1.f;probe.jumpMultiplier=MovementWeapons::jump?MovementWeapons::jumpMultiplier:1.f;
@@ -342,7 +375,9 @@ static void Tick(void* actor){
   probe.spawnedVehicles=valid?VehiclesWorld::CountOwned():0;
   probe.timersReady=ChallengeTimers::ready;probe.timersFrozen=ChallengeTimers::frozen;
   probe.buzzLaserReady=valid&&BuzzLaser::Available(probeContext);probe.buzzLaserEnabled=valid&&BuzzLaser::Active(probeContext);
-  probe.zurgReady=valid&&ZurgTransform::Available(probeContext);probe.zurgActive=valid&&ZurgTransform::Active(probeContext);
+  probe.zurgReady=valid&&probePlace==0&&ZurgTransform::Available(probeContext);probe.zurgActive=valid&&ZurgTransform::Active(probeContext);
+  probe.worldsReady=valid&&WorldTravel::Available(probeContext);probe.currentWorld=valid?WorldTravel::Current(probeContext):-1;
+  probe.debugReady=(valid||gallery)&&WorldTravel::DebugAvailable();probe.debugWorld=valid||gallery?WorldTravel::CurrentDebug():-1;
   probe.characterReady=valid&&CharacterSwitch::Available(probeContext);probe.character=valid?CharacterSwitch::Current(probeContext):-1;
   probe.flightEnabled=enabled;probe.flightSpeed=speed;probe.superSpeed=MovementWeapons::fast;probe.superJump=MovementWeapons::jump;probe.godEnabled=PlayerObjects::god;
   if(!InterlockedCompareExchange(&snapshotBusy,1,0)){Copy(&published,&probe,sizeof(probe));InterlockedExchange(&snapshotBusy,0);}
@@ -353,14 +388,14 @@ static void Tick(void* actor){
  // first Tab only opens the menu. After that, one cheap lease/queue check while closed; no files, threads or
  // world scans.
  if(module&&!inputInitialized){MenuInputGate::InitializeExternal();inputInitialized=true;}   // Ctrl+Backspace (Trace Console) must not reach the game before any Tab
- if(module&&!codeChecked){codeReady=CheckCode();RegionTeleport::Install();PlayerObjects::Install();MovementWeapons::Install();ZurgTransform::Install();ChallengeTimers::Install();ZurgHud::Install();VehiclesWorld::Install();codeChecked=true;}
+ if(module&&!codeChecked){codeReady=CheckCode();RegionTeleport::Install();PlayerObjects::Install();MovementWeapons::Install();ZurgTransform::Install();ChallengeTimers::Install();ZurgHud::Install();VehiclesWorld::Install();WorldTravel::Install();GalleryTrigger::Install();codeChecked=true;}
  if(codeChecked&&!Diagnostics::describe){
   Diagnostics::describe=DescribeFeatures;
   // Each feature checks the game code it needs before hooking anything. One line when all of them found it;
   // otherwise one warning naming the menu features that stay off (named as on the menu pages).
   struct {const char* name;bool ready;} parts[]={{"Currency",codeReady},{"Teleport and spawning",RegionTeleport::hookReady},{"Objects and God mode",PlayerObjects::ready},
    {"Walk speed, Jump height and Weapons",MovementWeapons::ready},{"Zurg",ZurgTransform::ready},{"Freeze timers",ChallengeTimers::ready},
-   {"Zurg's health bar in Story Mode",ZurgHud::ready},{"Vehicles and Sky",VehiclesWorld::ready}};
+   {"Zurg's health bar in Story Mode",ZurgHud::ready},{"Vehicles and Sky",VehiclesWorld::ready},{"Other worlds and Debug",WorldTravel::ready},{"Shooting Gallery controller",GalleryTrigger::ready}};
   char off[256];off[0]=0;for(auto& part:parts)if(!part.ready){if(off[0])lstrcatA(off,", ");lstrcatA(off,part.name);}
   if(!off[0])Diagnostics::Write(Diagnostics::Success,"[Startup] All menu features are ready");
   else{char text[320];wsprintfA(text,"[Startup] Turned off because this copy of the game is different: %s",off);Diagnostics::Write(Diagnostics::Warning,text);}
@@ -371,15 +406,20 @@ static void Tick(void* actor){
  DWORD now=GetTickCount();if(queueState!=2&&(DWORD)(now-lastPublish)<100)return;
  if(!module)return;
  if(Open()&&!inputInitialized){MenuInputGate::InitializeExternal();inputInitialized=true;}
- Context c;bool valid=ReadContext(actor,c);RegionTeleport::Observe(c,valid);PlayerObjects::Protect(c,valid);PlayerObjects::Observe(c,valid);WorldNpcs::Observe(c,valid);if(valid){ZurgTransform::Observe(c);CharacterSwitch::Observe(c);}
+ Context c;bool valid=ReadContext(actor,c);const bool gallery=!valid&&GalleryContext(actor,c);RegionTeleport::Observe(c,valid);PlayerObjects::Protect(c,valid);PlayerObjects::Observe(c,valid);WorldNpcs::Observe(c,valid);if(valid){ZurgTransform::Observe(c);CharacterSwitch::Observe(c);}
  ChallengeTimers::Observe(c,valid);
- bool same=valid&&c.actor==previous.actor&&c.handle==previous.handle&&c.world==previous.world&&c.slot==previous.slot&&c.worldManager==previous.worldManager&&c.saveData==previous.saveData;
+ bool same=(valid||gallery)&&c.actor==previous.actor&&c.handle==previous.handle&&c.world==previous.world&&c.slot==previous.slot&&c.worldManager==previous.worldManager&&c.saveData==previous.saveData;
  if(!same){++contextId;if(!contextId)++contextId;Copy(&previous,&c,sizeof(c));
   // The level by name, with the game's own world file and number kept for anyone reading the log closely.
   if(valid){char where[80],text[160];const char* file=0;
    __try{file=RewardWorldProperty(At<void*>(c.worldManager,0x3088),c.world,"filename",(RewardPropertyFn)A(0x476ef0),(RewardValueFn)A(0x477200));}__except(EXCEPTION_EXECUTE_HANDLER){file=0;}
    LogNames::World(file,c.toyBox,where);
-   wsprintfA(text,"[Game] In gameplay: %s, world %d, save slot %d, %s",where,c.world,c.slot+1,c.toyBox?"Toy Box":"Story Mode");Diagnostics::Write(Diagnostics::Info,text);}
+   // A hidden Debug world goes by its menu name: it's neither a Toy Box world nor a whole story level.
+   const int hidden=WorldTravel::ready?WorldTravel::CurrentDebug():-1;
+   if(hidden>=0)wsprintfA(text,"[Game] In gameplay: %s (hidden world), world %d, save slot %d",LogNames::debugItems[hidden],c.world,c.slot+1);
+   else wsprintfA(text,"[Game] In gameplay: %s, world %d, save slot %d, %s",where,c.world,c.slot+1,c.toyBox?"Toy Box":"Story Mode");
+   Diagnostics::Write(Diagnostics::Info,text);}
+  else if(gallery){char text[96];wsprintfA(text,"[Game] In the Shooting Gallery, save slot %d: only Debug works here",c.slot+1);Diagnostics::Write(Diagnostics::Info,text);}
   else Diagnostics::Write(Diagnostics::Debug,"[Game] Left gameplay (menu, cutscene or loading screen)");
  }
  if(UpdatePendingCurrency(valid,c))Message(TS3CheatPartial,"Award not fully confirmed. Adding is available again; no extra currency was granted.");
@@ -388,20 +428,29 @@ static void Tick(void* actor){
   if(command.id<=lastCommandId)Message(TS3CheatStale,"This command has already been handled.");
   else{
    lastCommandId=command.id;
-   if(!valid||!Foreground())Message(TS3CheatNoGame,"Return to gameplay before using this cheat.");
-   else if(!Open()||command.contextId!=contextId)Message(TS3CheatStale,"The active player or area changed. Choose the command again.");
+   // Refusals are logged under the command's own category, naming the command (Execute logs it otherwise).
+   category=Category(command.action);
+   if(!(valid||gallery)||!Foreground()||!Open()||command.contextId!=contextId){
+    char text[96];wsprintfA(text,"[%s] Not run: %s",category,ActionName(command.action));Diagnostics::Write(Diagnostics::Debug,text);}
+   if(!(valid||gallery)||!Foreground())Message(TS3CheatNoGame,"Return to gameplay before using this cheat.");
+   else if(!Open())Message(TS3CheatStale,"The menu was closed before this could run, so it was skipped.");
+   else if(command.contextId!=contextId)Message(TS3CheatStale,"You changed area or character before this could run. Choose it again.");
+   else if(InGallery()&&command.action!=TS3CheatDebugItem){category="Menu";Message(TS3CheatInvalid,"Only Debug works in the Shooting Gallery.");}
+   // Zurg's transformation is made for whole levels; in a hidden world only turning back is allowed.
+   else if(command.action==TS3CheatZurgTransform&&Place(true)==2&&!ZurgTransform::Active(c)){category="Zurg";Message(TS3CheatInvalid,"Zurg isn't available in hidden worlds.");}
    else Execute(command,c);
   }
   InterlockedExchange(&queueState,0);
  }
  TS3CheatSnapshot snap;for(unsigned i=0;i<sizeof(snap);++i)((volatile BYTE*)&snap)[i]=0;
  snap.timersReady=ChallengeTimers::ready;snap.timersFrozen=ChallengeTimers::frozen;
- snap.zurgReady=valid&&ZurgTransform::Available(c);snap.zurgActive=valid&&ZurgTransform::Active(c);
+ const uint32_t place=Place(valid||gallery);
+ snap.zurgReady=valid&&place==0&&ZurgTransform::Available(c);snap.zurgActive=valid&&ZurgTransform::Active(c);
  snap.characterReady=valid&&CharacterSwitch::Available(c);snap.character=valid?CharacterSwitch::Current(c):-1;
  snap.version=TS3MenuApiVersion;snap.tick=now;snap.contextId=contextId;
  // Gameplay presence and action availability are separate: spawning does not
  // unload the level. The UI gates actions using the individual pending flags.
- snap.gameReady=valid;
+ snap.gameReady=valid||gallery;snap.place=place;
  snap.npcsReady=PlayerObjects::ready&&RegionTeleport::hookReady;snap.npcPending=WorldNpcs::pending;snap.spawnedNpcs=valid?WorldNpcs::Count():0;
  snap.superSpeed=MovementWeapons::fast;snap.superJump=MovementWeapons::jump;snap.movementReady=MovementWeapons::ready;snap.weaponMask=valid?MovementWeapons::OwnedMask(c):0;
  snap.spawnedObjects=valid?PlayerObjects::Count():0;
@@ -415,6 +464,8 @@ static void Tick(void* actor){
  if(valid)VehiclesWorld::VehicleState(c,snap.vehicleSummonedMask,snap.vehicleAvailableMask,snap.vehicleSpawnedMask);
  snap.spawnedVehicles=valid?VehiclesWorld::CountOwned():0;
  snap.skyReady=valid&&VehiclesWorld::SkyAvailable(c);snap.skyPending=VehiclesWorld::skyPending;snap.activeSky=valid?VehiclesWorld::ActiveSky(c):-1;
+ snap.worldsReady=valid&&WorldTravel::Available(c);snap.currentWorld=valid?WorldTravel::Current(c):-1;
+ snap.debugReady=(valid||gallery)&&WorldTravel::DebugAvailable();snap.debugWorld=valid||gallery?WorldTravel::CurrentDebug():-1;
  snap.placesReady=valid&&RegionTeleport::PlacesAvailable(c);snap.buzzLaserReady=valid&&BuzzLaser::Available(c);snap.buzzLaserEnabled=valid&&BuzzLaser::Active(c);snap.positionMask=valid?RegionTeleport::SlotMask(c,false):0;snap.returnMask=valid?RegionTeleport::SlotMask(c,true):0;
  snap.runMultiplier=MovementWeapons::fast?MovementWeapons::runMultiplier:1.f;snap.jumpMultiplier=MovementWeapons::jump?MovementWeapons::jumpMultiplier:1.f;
  snap.lastCommandId=lastCommandId;snap.result=result;if(StatusVisible(GetTickCount()))lstrcpynA(snap.status,status,128);

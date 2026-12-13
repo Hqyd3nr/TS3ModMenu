@@ -59,6 +59,7 @@ icon_specs += [('NpcMuffin','icon_muffinhaunted.png'),('NpcPete','charicon_stink
 icon_specs += [('NpcZurg','charicon_zurg.png'),('NpcHamm','charicon_hamm.png')]
 icon_specs += [('Npc'+name,'charicon_'+file+'.png') for name,file in [('Slinky','slinky'),('Rex','rex'),('Lotso','lotso'),('BigBaby','bigbaby'),('Buttercup','buttercup'),('Chunk','chunk'),('Sarge','sarge'),('Sparks','robothug'),('Stretch','octopus'),('Trixie','trixie'),('Twitch','twitch'),('DollyWitch','dollywitch')]]
 icon_specs += [('VehicleEntry','icon_vehicleentry.png'),('VehicleSports','car_corvette.png'),('VehicleMini','car_miniracer.png'),('VehicleMonster','car_corvette.png'),('VehicleZurg','car_zurg.png'),('WorldWestern','icon_compass.png'),('WorldHaunted','mod_hauntedhouse.png'),('WorldEnchanted','mod_enchantedglen.png'),('WorldZurg','mod_spaceport.png')]
+icon_specs += [('SkeletonKey','icon_skeletonkey.png')]   # Debug tab (also added in place by add-debug-icon.py)
 icons=[]
 for ident,file in icon_specs:
  src=ROOT/'game'/file;im=Image.open(src).convert('RGBA')

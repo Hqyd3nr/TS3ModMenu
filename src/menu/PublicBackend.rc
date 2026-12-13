@@ -1,0 +1,5 @@
+// Version resource for the public dinput8.dll. The description names the mod, never Microsoft's DirectInput,
+// so nobody takes it for a system file.
+#define TS3_FILE_DESCRIPTION "Toy Story 3 Mod Menu game support"
+#define TS3_FILE_NAME "dinput8.dll"
+#include "VersionInfo.rc2"

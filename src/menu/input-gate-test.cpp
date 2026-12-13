@@ -14,8 +14,11 @@ static void Log(const char*,void* =0){}
 #undef GetAsyncKeyState
 static int checks,reads,drains,cursorCalls,clipCalls,keyCalls,dispatchCalls;
 static void Check(bool ok){++checks;if(!ok){char b[64];DWORD n=wsprintfA(b,"FAILED gate check %d\n",checks),written;WriteFile(GetStdHandle(STD_OUTPUT_HANDLE),b,n,&written,0);ExitProcess(checks);}}
-static HRESULT WINAPI FakeState(void*,DWORD count,void* p){++reads;for(DWORD i=0;i<count;++i)((volatile BYTE*)p)[i]=0xaa;return S_OK;}
-static HRESULT WINAPI FakeData(void*,DWORD,void* p,DWORD* count,DWORD flags){++reads;if(!p&&!flags)++drains;*count=3;return S_OK;}
+static BYTE fakeFill=0xaa;   // what the fake device reports in every byte
+static HRESULT WINAPI FakeState(void*,DWORD count,void* p){++reads;for(DWORD i=0;i<count;++i)((volatile BYTE*)p)[i]=fakeFill;return S_OK;}
+static DWORD fakeButton=0xffffffff;   // when set, the fake buffered read returns one left-button event with this data first
+static HRESULT WINAPI FakeData(void*,DWORD size,void* p,DWORD* count,DWORD flags){++reads;if(!p&&!flags)++drains;
+ if(p&&fakeButton!=0xffffffff&&size>=16){((DWORD*)p)[0]=12;((DWORD*)p)[1]=fakeButton;}*count=3;return S_OK;}
 static HRESULT WINAPI FakeProperty(void*,const GUID&,void* p){LONG* r=(LONG*)p;r[4]=0;r[5]=65534;return S_OK;}
 static void* fakeDeviceObject;
 static HRESULT WINAPI FakeCreate(void*,const GUID&,void** out,void*){*out=fakeDeviceObject;return S_OK;}
@@ -71,6 +74,25 @@ extern "C" void TestEntry(){
  pad.buttons=0x1000|0x4000;pad.ly=-9000;pad.rx=5000;flightOwnsFaceButtons=true;
  Check(PadState(0,&output)==0&&output.buttons==0x4000&&output.lx==0&&output.ly==0&&output.rx==5000);
  flightOwnsFaceButtons=false;Check(PadState(0,&output)==0&&output.lx==21000&&output.ly==-9000);pad.buttons=0;pad.ly=pad.rx=0;
+
+
+ // Shooting Gallery: a controller fire press shows as the left mouse button: held in the mouse state, and a
+ // press then a release added once each to the buffered data (only when there is room).
+ {BYTE state[20];fakeFill=0;Check(SUCCEEDED(DeviceState(&object,20,state))&&state[12]==0);
+  galleryClick=1;Check(SUCCEEDED(DeviceState(&object,20,state))&&state[12]==0x80&&state[13]==0);
+  static BYTE buffer[24*8];DWORD n;
+  auto read=[&](DWORD room){for(DWORD i=0;i<sizeof(buffer);++i)((volatile BYTE*)buffer)[i]=0;n=room;return SUCCEEDED(DeviceData(&object,24,buffer,&n,0));};
+  Check(read(8)&&n==4&&*(DWORD*)(buffer+3*24)==12&&*(DWORD*)(buffer+3*24+4)==0x80);
+  Check(read(8)&&n==3);
+  galleryClick=0;Check(read(8)&&n==4&&*(DWORD*)(buffer+3*24)==12&&*(DWORD*)(buffer+3*24+4)==0);
+  galleryClick=1;Check(read(3)&&n==3);galleryClick=0;Check(read(8)&&n==3);
+  Check(SUCCEEDED(DeviceState(&object,20,state))&&state[12]==0);
+  // Blocked (gallery outside play): a real press disappears from the state and the buffer; a release stays.
+  fakeFill=0x80;galleryBlockClick=1;Check(SUCCEEDED(DeviceState(&object,20,state))&&state[12]==0&&state[0]==0x80);
+  auto first=[&](DWORD data){fakeButton=data;n=8;for(DWORD i=0;i<sizeof(buffer);++i)((volatile BYTE*)buffer)[i]=0;bool ok=SUCCEEDED(DeviceData(&object,24,buffer,&n,0));fakeButton=0xffffffff;return ok;};
+  Check(first(0x80)&&n==2);Check(first(0)&&n==3&&*(DWORD*)buffer==12&&*(DWORD*)(buffer+4)==0);
+  galleryBlockClick=0;Check(first(0x80)&&n==3&&*(DWORD*)(buffer+4)==0x80);
+  fakeFill=0xaa;}
 
  MenuInputGate::lease=0;Renew(false);held=false;wasOpen=releaseKeys=0;
  Check(!Blocked());SetExternalMenu(true);Check(ExternalOpen()&&Blocked());

@@ -1,13 +1,14 @@
 // CPU-only WARP integration test. Never opens or attaches to the game.
 #include "NativeHost.cpp"
-namespace CheatMenuUI {void TestPointAt(float,float);void TestSelectPage(int);void TestTheme(int);void TestAnimatedTheme(int);bool TestDark();bool TestMotion();bool TestDrawer();bool TestScrollEdges();bool TestLocalization();void TestLanguage(int);void TestCreditsScroll();void TestLanguageDropdown();}
+namespace CheatMenuUI {void TestPointAt(float,float);void TestSelectPage(int);void TestDebugCategory(bool);void TestTheme(int);void TestAnimatedTheme(int);bool TestDark();bool TestMotion();bool TestDrawer();bool TestScrollEdges();bool TestLocalization();void TestLanguage(int);void TestCreditsScroll();void TestSettingsBottom(float);void TestLanguageDropdown();}
 namespace NativeUI {void TestRevealElapsed(DWORD);void TestPointer(ImVec2,bool,bool);}
 namespace NativeUI {void TestNavScroll(float);bool NavSelected(const char*);}
-namespace CheatMenuUI {bool TestSearchEditing();bool TestSearchClicks();bool TestSearchFocused();void TestObjectFilter(const char*,int);float TestScale();const char* TestFooter();bool TestMotionCapacity();int TestAppliedSky();float TestPageScroll();bool TestIconTextures();bool TestWarningFont();}
-namespace NativeUI {void TestNavInput(int,bool,int,bool);void TestNavFocus(const char*);bool TestNavContains(const char*);bool TestNavVisible(const char*);bool TestNavReachable();void TestNavOff();}
+namespace CheatMenuUI {float TestTextWidth(const char*);bool TestSearchEditing();bool TestSearchClicks();bool TestSearchFocused();void TestObjectFilter(const char*,int);float TestScale();const char* TestFooter();bool TestMotionCapacity();int TestAppliedSky();float TestPageScroll();bool TestIconTextures();bool TestWarningFont();}
+namespace NativeUI {void TestNavInput(int,bool,int,bool);void TestNavFocus(const char*);bool TestNavContains(const char*);int TestNavIndex(const char*);bool TestNavVisible(const char*);bool TestNavReachable();void TestNavOff();}
 namespace CheatMenuUI {const char* TestKeyConflict(int);}
+namespace CheatMenuUI {float TestObjectTabsRight();}
 namespace CheatMenuUI {bool TestSettingsOpen();bool TestLanguageOpen();int TestChosenLanguage();void TestSettleSettings();}
-static int testActiveSky=-1;static bool testPlaces=true;static bool testBuzzReady=true,testBuzzOn=false;static bool testCharacterReady=true;static int testCharacter=0;
+static int testActiveSky=-1;static bool testPlaces=true;static int testStoryWorld=-1;static int testDebugWorld=-1;static uint32_t testPlace;/* >=0: in that story level, Worlds ready */static bool testBuzzReady=true,testBuzzOn=false;static bool testCharacterReady=true;static int testCharacter=0;
 static unsigned testVehicleAvailable=4095,testVehicleSummoned,testVehicleSpawned,testOwnedVehicles;
 static float testRun=1,testJump=1;static bool testWalkEnabled,testJumpEnabled;static bool testMovementReady=true;static uint32_t testPositionMask,testReturnMask;
 static float testSpeed=15;static bool testFlight,testAccept;static uint32_t testAcknowledged;static TS3CheatCommand submitted;static unsigned submitCount;
@@ -16,7 +17,7 @@ static void Require(bool ok,const char* what){++checks;if(!ok){DWORD n;HANDLE ou
 static uint32_t testOpenValue,testOpenCalls,forwardedKeys,forwardedMouse;
 static void SetOpenMock(uint32_t value){testOpenValue=value;++testOpenCalls;}
 static LRESULT CALLBACK TestWindowProc(HWND h,UINT m,WPARAM w,LPARAM l){if(m==WM_KEYDOWN)++forwardedKeys;if(m==WM_MOUSEMOVE)++forwardedMouse;return DefWindowProcW(h,m,w,l);}
-static bool Snapshot(TS3CheatSnapshot* s,uint32_t bytes){if(bytes!=sizeof(*s))return false;++snapshots;*s={};s->version=TS3MenuApiVersion;s->activeSky=testActiveSky;s->placesReady=testPlaces;s->buzzLaserReady=testBuzzReady;s->buzzLaserEnabled=testBuzzOn;s->characterReady=testCharacterReady;s->character=testCharacter;s->contextId=1;s->gameReady=s->toyBox=s->currencyReady=s->objectsReady=s->movementReady=s->npcsReady=1;s->timersReady=s->zurgReady=s->vehiclesReady=s->skyReady=1;s->vehicleAvailableMask=testVehicleAvailable;s->vehicleSummonedMask=testVehicleSummoned;s->vehicleSpawnedMask=testVehicleSpawned;s->spawnedVehicles=testOwnedVehicles;s->movementReady=testMovementReady;s->superSpeed=testWalkEnabled;s->superJump=testJumpEnabled;s->runMultiplier=testRun;s->jumpMultiplier=testJump;s->positionMask=testPositionMask;s->returnMask=testReturnMask;s->lastCommandId=testAcknowledged;s->result=TS3CheatOk;s->teleportPending=testTeleport;lstrcpynA(s->status,testStatus,128);s->gameReady=testGameplay;s->toyBox=testToyBox;s->tick=GetTickCount()-testAge;s->coins=883;s->pixar=71;s->flightSpeed=testSpeed;s->flightEnabled=testFlight;return true;}
+static bool Snapshot(TS3CheatSnapshot* s,uint32_t bytes){if(bytes!=sizeof(*s))return false;++snapshots;*s={};s->version=TS3MenuApiVersion;s->activeSky=testActiveSky;s->placesReady=testPlaces;s->worldsReady=testPlaces||testStoryWorld>=0;s->currentWorld=testStoryWorld>=0?testStoryWorld:testPlaces?0:-1;s->debugReady=1;s->debugWorld=testDebugWorld;s->place=testPlace;s->buzzLaserReady=testBuzzReady;s->buzzLaserEnabled=testBuzzOn;s->characterReady=testCharacterReady;s->character=testCharacter;s->contextId=1;s->gameReady=s->toyBox=s->currencyReady=s->objectsReady=s->movementReady=s->npcsReady=1;s->timersReady=s->zurgReady=s->vehiclesReady=s->skyReady=1;s->vehicleAvailableMask=testVehicleAvailable;s->vehicleSummonedMask=testVehicleSummoned;s->vehicleSpawnedMask=testVehicleSpawned;s->spawnedVehicles=testOwnedVehicles;s->movementReady=testMovementReady;s->superSpeed=testWalkEnabled;s->superJump=testJumpEnabled;s->runMultiplier=testRun;s->jumpMultiplier=testJump;s->positionMask=testPositionMask;s->returnMask=testReturnMask;s->lastCommandId=testAcknowledged;s->result=TS3CheatOk;s->teleportPending=testTeleport;lstrcpynA(s->status,testStatus,128);s->gameReady=testGameplay;s->toyBox=testToyBox;s->tick=GetTickCount()-testAge;s->coins=883;s->pixar=71;s->flightSpeed=testSpeed;s->flightEnabled=testFlight;return true;}
 static bool SubmitMock(const TS3CheatCommand* c,uint32_t){submitted=*c;++submitCount;return testAccept;}
 static void Capture(const wchar_t* path){
  using namespace OverlayHost;auto& f=rt.frames[rt.swap->GetCurrentBackBufferIndex()];Require(Flush(),"render fence failed");
@@ -73,6 +74,7 @@ extern "C" void TestEntry(){
  }
  // Never read or write the player's real saved settings: start from default Light/English.
  CheatMenuUI::TestLanguage(0);CheatMenuUI::TestTheme(0);
+ for(int language=0;language<5;++language){CheatMenuUI::TestLanguage(language);Require(CheatMenuUI::TestTextWidth("Add & equip")<=106,"weapon button text does not fit");}CheatMenuUI::TestLanguage(0);
  // In the game the menu is prepared on its own thread (PrepareMenu) while the game keeps presenting, and a frame
  // draws nothing until that has finished. Released afterwards so the first-open checks below set up inline.
  {Require(warmAt!=0&&!preparing,"display attach did not schedule preparing");
@@ -93,7 +95,7 @@ extern "C" void TestEntry(){
  NativeUI::TestRevealElapsed(500);Draw();Require(!NativeUI::Reveal(circle),"theme reveal did not finish");
  CheatMenuUI::TestAnimatedTheme(0);Draw();Require(NativeUI::Reveal(circle),"reverse theme reveal failed");NativeUI::TestRevealElapsed(500);Draw();Require(!NativeUI::Reveal(circle),"reverse reveal did not finish");
  CheatMenuUI::TestTheme(1);
- for(int page=0;page<=8;++page){CheatMenuUI::TestSelectPage(page);Draw();Require(CheatMenuUI::TestDark()&&open&&!rt.failed&&!NativeUI::Overflowed(),"dark menu page failed");wchar_t path[64];wsprintfW(path,L"dark-page-%d.rgba",page);Capture(path);}
+ for(int page=0;page<=8;++page){CheatMenuUI::TestSelectPage(page);Draw();Draw();Sleep(170);Draw();Require(CheatMenuUI::TestDark()&&open&&!rt.failed&&!NativeUI::Overflowed(),"dark menu page failed");wchar_t path[64];wsprintfW(path,L"dark-page-%d.rgba",page);Capture(path);}
  CheatMenuUI::TestTheme(0);Draw();Require(!CheatMenuUI::TestDark(),"light theme restoration failed");
  Require(CheatMenuUI::TestLocalization(),"translation, glyph or language dropdown failure");
  for(int language=0;language<5;++language){CheatMenuUI::TestLanguage(language);
@@ -149,12 +151,89 @@ extern "C" void TestEntry(){
   move("character-buzz",3,"Player","Buzz tile Left did not select the open page's tab");
   NativeUI::TestNavInput(4,false,0,false);Draw();Require(NativeUI::NavSelected("character-buzz"),"Right from the tab did not return to Buzz");NativeUI::TestNavInput(0,false,0,false);Draw();
   testBuzzReady=false;Draw();Draw();move("zurg-transform",1,"freeze-timers","Transform Up skipped to a far control when the laser is locked");
-  // Teleport: the last places row goes down into the slot in its own column, and back up.
+  // Teleport: the last places row goes down into Worlds, then into the slot in its own column, and back up.
   CheatMenuUI::TestSelectPage(2);Draw();Draw();
-  move("place-10",2,"remember-0","Skate Park Down did not select Slot 1");
-  move("place-9",2,"remember-1","Stunt Park Down did not select Slot 2");
-  move("remember-1",1,"place-9","Slot 2 Up did not select Stunt Park");
-  move("remember-0",1,"place-10","Slot 1 Up did not select Skate Park");
+  // In town, Town has no Go and is stepped over.
+  {const bool places=testPlaces;testPlaces=true;Draw();Draw();
+  move("place-10",2,"world-2","Skate Park Down did not skip Town to Enchanted Glen");
+  move("world-2",1,"place-10","Enchanted Glen Up did not skip Town to Skate Park");
+  move("place-9",2,"world-1","Stunt Park Down did not select Zurg's Spaceport");
+  move("world-1",2,"world-3","Zurg's Spaceport Down did not select Sid's Haunted House");
+  move("world-2",2,"remember-0","Enchanted Glen Down did not select Slot 1");
+  move("world-3",2,"remember-1","Sid's Haunted House Down did not select Slot 2");
+  move("remember-1",1,"world-3","Slot 2 Up did not select Sid's Haunted House");
+  move("remember-0",1,"world-2","Slot 1 Up did not select Enchanted Glen");
+  move("world-1",1,"place-9","Zurg's Spaceport Up did not select Stunt Park");
+  // Outside Toy Box no world has Go: places and slots link directly, as before.
+  testPlaces=false;Draw();Draw();
+  move("place-10",2,"remember-0","Skate Park Down did not select Slot 1 without worlds");
+  // Story Mode lists the story levels instead, with no Toy Box places (in Buzz's video game, part 1, which has no Go).
+  // Train Rescue has the first row to itself; Andy's House and Andy's Basement share the next.
+  testPlaces=false;testToyBox=false;testStoryWorld=9;Draw();Draw();
+  Require(!NativeUI::TestNavContains("place-0")&&!NativeUI::TestNavContains("place-10"),"Story Mode still shows the Toy Box places");
+  move("world-4",2,"world-5","Story: Train Rescue Down did not select Andy's House");
+  move("world-6",2,"world-8","Story: Andy's Basement Down did not select Bonnie part 2");
+  move("world-7",2,"world-11","Story: Bonnie part 1 Down did not skip Buzz part 1 to Sunnyside Daycare");
+  move("world-8",2,"world-10","Story: Bonnie part 2 Down did not select Buzz part 2");
+  move("world-13",2,"remember-0","Story: Haunted Bakery Down did not select Slot 1");
+  move("world-14",2,"remember-1","Story: Junkyard Down did not select Slot 2");
+  move("remember-1",1,"world-14","Story: Slot 2 Up did not select Junkyard");
+  Require(!NativeUI::TestNavContains("world-0")&&!NativeUI::TestNavContains("world-9"),"Story listed a Toy Box world or the current level");
+  Require(IsOpen()&&NativeUI::vertexCount<kMaxVertices*9/10,"story worlds page is too close to the vertex limit");
+  NativeUI::TestNavFocus("world-4");for(int i=0;i<30;++i)Draw();Require(CheatMenuUI::TestPageScroll()==0&&NativeUI::TestNavVisible("world-4"),"Train Rescue is selected with its name cut off");Capture(L"teleport-story-top.rgba");
+  NativeUI::TestNavFocus("world-10");for(int i=0;i<30;++i)Draw();Require(NativeUI::TestNavVisible("world-10"),"controller cannot reach the story worlds");Capture(L"teleport-story-worlds.rgba");
+  NativeUI::TestNavFocus("forget-5");for(int i=0;i<30;++i)Draw();Require(NativeUI::TestNavVisible("forget-5"),"story list hides the last saved point");
+  {const bool accept=testAccept;testAccept=true;unsigned before=submitCount;NativeUI::TestNavFocus("world-10");for(int i=0;i<30;++i)Draw();NativeUI::TestNavInput(0,true,0,false);Draw();
+   Require(submitCount==before+1&&submitted.action==TS3CheatTravelWorld&&submitted.amount==10,"Buzz part 2 did not request story travel");
+   testAcknowledged=submitted.id;NativeUI::TestNavInput(0,false,0,false);Draw();Draw();
+   Require(!IsOpen(),"story travel did not close the menu");open=true;CheatMenuUI::Opened(&rt);CheatMenuUI::TestSelectPage(2);Draw();Draw();testAccept=accept;}
+  testStoryWorld=-1;testToyBox=true;
+  // Debug: no tab until Settings > Advanced turns it on; then it sits apart at the bottom of the sidebar.
+  Require(!NativeUI::TestNavContains("Debug"),"Debug tab shown while the switch is off");
+  CheatMenuUI::TestDebugCategory(true);CheatMenuUI::TestSelectPage(9);Draw();Draw();
+  Require(NativeUI::TestNavContains("Debug")&&NativeUI::TestNavContains("debug-item-0")&&NativeUI::TestNavContains("debug-item-12")&&NativeUI::TestNavContains("debug-item-23")&&!NativeUI::TestNavContains("debug-item-24")&&NativeUI::TestNavContains("debug-filter-6"),"Debug page missing its controls");
+  Capture(L"debug-page.rgba");
+  CheatMenuUI::TestSelectPage(6);CheatMenuUI::TestCreditsScroll();for(int i=0;i<20;++i)Draw();Capture(L"settings-advanced.rgba");
+  // About with the Ko-fi card, in both themes.
+  CheatMenuUI::TestSettingsBottom(-1);for(int i=0;i<20;++i)Draw();CheatMenuUI::TestSettingsBottom(260);Draw();Capture(L"settings-about.rgba");
+  CheatMenuUI::TestTheme(1);for(int i=0;i<4;++i)Draw();Capture(L"settings-about-dark.rgba");CheatMenuUI::TestTheme(0);Draw();
+  CheatMenuUI::TestSelectPage(9);Draw();Draw();
+  move("debug-item-0",2,"debug-item-2","Debug: Stunt Park Down did not select Trendy town");
+  move("debug-item-1",3,"debug-item-0","Debug: Skate Park Left did not select Stunt Park");
+  // A filter keeps only its group: Developer is the three test maps.
+  {const char* f="debug-filter-6";NativeUI::TestNavFocus(f);for(int i=0;i<12;++i)Draw();NativeUI::TestNavInput(0,true,0,false);Draw();NativeUI::TestNavInput(0,false,0,false);Draw();Draw();
+   Require(!NativeUI::TestNavContains("debug-item-0")&&!NativeUI::TestNavContains("debug-item-11")&&NativeUI::TestNavContains("debug-item-6")&&NativeUI::TestNavContains("debug-item-8")&&
+    NativeUI::TestNavContains("debug-item-22")&&NativeUI::TestNavContains("debug-item-23"),"Developer filter shows the wrong items");
+   Capture(L"debug-page-developer.rgba");
+   NativeUI::TestNavFocus("debug-filter-0");for(int i=0;i<12;++i)Draw();NativeUI::TestNavInput(0,true,0,false);Draw();NativeUI::TestNavInput(0,false,0,false);Draw();Draw();
+   Require(NativeUI::TestNavContains("debug-item-0"),"All filter did not bring the list back");}
+  // In a hidden world its own Go is off.
+  testDebugWorld=2;Draw();Draw();Require(!NativeUI::TestNavContains("debug-item-2"),"Debug: the current hidden world kept its Go");testDebugWorld=-1;Draw();Draw();
+  // Shooting Gallery: only Debug, even with the switch off, and the switch can't be turned off; the badge says where.
+  testPlace=1;testToyBox=false;testDebugWorld=5;CheatMenuUI::TestDebugCategory(false);CheatMenuUI::TestSelectPage(0);Draw();Draw();
+  Require(NativeUI::TestNavContains("Debug")&&NativeUI::TestNavContains("debug-item-0")&&!NativeUI::TestNavContains("debug-item-5")&&
+   !NativeUI::TestNavContains("Player")&&!NativeUI::TestNavContains("Teleport")&&!NativeUI::TestNavContains("Objects"),"Shooting Gallery: a category other than Debug is open");
+  Capture(L"shooting-gallery-menu.rgba");
+  CheatMenuUI::TestSelectPage(6);CheatMenuUI::TestCreditsScroll();for(int i=0;i<20;++i)Draw();
+  Require(!NativeUI::TestNavContains("debug-category"),"Shooting Gallery: the Debug switch can be turned off");Capture(L"shooting-gallery-settings.rgba");
+  // Another Debug world: "???" and nothing locked, even outside Toy Box.
+  testPlace=2;testDebugWorld=2;CheatMenuUI::TestDebugCategory(true);CheatMenuUI::TestSelectPage(2);Draw();Draw();
+  Require(NativeUI::TestNavContains("Currency")&&NativeUI::TestNavContains("Weapons")&&NativeUI::TestNavContains("World")&&NativeUI::TestNavContains("Debug"),"hidden world: a category is locked");
+  {const bool p=testPlaces;testPlaces=true;Draw();Draw();   // travel possible, so the Go buttons can take focus
+   Require(NativeUI::TestNavContains("place-0")&&NativeUI::TestNavContains("world-4"),"hidden world: Teleport lost its places or its worlds");testPlaces=p;Draw();Draw();}
+  Capture(L"hidden-world-menu.rgba");
+  // Zurg gets the same note there as inside a Toy Box building.
+  CheatMenuUI::TestSelectPage(0);NativeUI::TestNavScroll(-10);for(int i=0;i<12;++i)Draw();NativeUI::TestNavScroll(0);Draw();Capture(L"hidden-world-zurg.rgba");
+  NativeUI::TestNavScroll(10);for(int i=0;i<12;++i)Draw();NativeUI::TestNavScroll(0);Draw();
+  testPlace=0;testToyBox=true;testDebugWorld=-1;CheatMenuUI::TestSelectPage(9);Draw();Draw();
+  {const bool accept=testAccept;testAccept=true;unsigned before=submitCount;NativeUI::TestNavFocus("debug-item-5");for(int i=0;i<30;++i)Draw();NativeUI::TestNavInput(0,true,0,false);Draw();
+   Require(submitCount==before+1&&submitted.action==TS3CheatDebugItem&&submitted.amount==5,"the Shooting Gallery did not request Debug travel");
+   testAcknowledged=submitted.id;NativeUI::TestNavInput(0,false,0,false);Draw();Draw();
+   Require(!IsOpen(),"Debug travel did not close the menu");open=true;CheatMenuUI::Opened(&rt);Draw();Draw();testAccept=accept;}
+  CheatMenuUI::TestDebugCategory(false);CheatMenuUI::TestSelectPage(9);Draw();Draw();
+  Require(!NativeUI::TestNavContains("Debug")&&!NativeUI::TestNavContains("debug-item-0"),"Debug page stayed after the switch was turned off");
+  CheatMenuUI::TestSelectPage(2);Draw();Draw();
+  testPlaces=places;Draw();Draw();}
   CheatMenuUI::TestSelectPage(0);
   testBuzzReady=true;testFlight=flight;Draw();Draw();}
  NativeUI::TestNavInput(0,false,0,false);Draw();CheatMenuUI::TestSelectPage(5);Draw();Draw();
@@ -218,12 +297,12 @@ extern "C" void TestEntry(){
  testAcknowledged=submitted.id;testStatus="Sky theme requested.";testActiveSky=1;NativeUI::TestNavInput(0,false,0,false);Draw();Draw();
  Require(lstrcmpA(CheatMenuUI::TestFooter(),"Sky theme applied.")==0,"sky readback did not confirm the applied theme");
  unsigned skyBefore=submitCount;NativeUI::TestNavInput(0,true,0,false);Draw();Require(submitCount==skyBefore,"applied sky accepted a duplicate click");NativeUI::TestNavInput(0,false,0,false);NativeUI::TestNavFocus("World");Draw();Draw();
- Require(!NativeUI::TestNavContains("Sid's Haunted House")&&NativeUI::TestNavContains("Western"),"applied sky remains clickable or blocks other themes");
+ Require(!NativeUI::TestNavContains("Sid's Haunted House")&&NativeUI::TestNavContains("Western Town"),"applied sky remains clickable or blocks other themes");
  Capture(L"world-applied.rgba");testAccept=false;testStatus="";
  // Teleport places: hub-only, routed to native travel with the chosen index.
  CheatMenuUI::TestSelectPage(2);testPlaces=false;NativeUI::TestNavInput(0,false,0,false);Draw();Draw();
  Require(!NativeUI::TestNavContains("place-0")&&NativeUI::TestNavContains("remember-0"),"places enabled outside the Toy Box hub");
- testPlaces=true;NativeUI::TestNavFocus("place-0");for(int i=0;i<30;++i)Draw();Require(NativeUI::TestNavVisible("place-0"),"controller cannot scroll back to places");Capture(L"teleport-places.rgba");NativeUI::TestNavFocus("place-4");for(int i=0;i<12;++i)Draw();
+ testPlaces=true;NativeUI::TestNavFocus("place-0");for(int i=0;i<30;++i)Draw();Require(NativeUI::TestNavVisible("place-0")&&CheatMenuUI::TestPageScroll()==0,"controller cannot scroll back to places");Capture(L"teleport-places.rgba");NativeUI::TestNavFocus("world-1");for(int i=0;i<30;++i)Draw();Require(NativeUI::TestNavVisible("world-1"),"controller cannot reach Other worlds");Capture(L"teleport-worlds.rgba");NativeUI::TestNavFocus("place-4");for(int i=0;i<12;++i)Draw();
  NativeUI::TestNavInput(0,true,0,false);Draw();Require(submitted.action==TS3CheatTeleportPlace&&submitted.amount==4,"place did not request native travel");
  testAcknowledged=submitted.id;NativeUI::TestNavInput(0,false,0,false);Draw();
  NativeUI::TestNavFocus("forget-5");for(int i=0;i<30;++i)Draw();Require(NativeUI::TestNavVisible("forget-5"),"controller cannot scroll to the last saved point");
@@ -236,6 +315,25 @@ extern "C" void TestEntry(){
  CheatMenuUI::TestObjectFilter("",0);NativeUI::TestNavFocus("TNT barrel");for(int i=0;i<12;++i)Draw();NativeUI::TestNavInput(0,true,0,false);Draw();
  Require(submitted.action==TS3CheatSpawnObject&&submitted.amount==8,"TNT barrel requested the wrong object");testAcknowledged=submitted.id;NativeUI::TestNavInput(0,false,0,false);Draw();
  CheatMenuUI::TestObjectFilter("",5);Draw();Draw();Require(NativeUI::TestNavContains("Carrot")&&!NativeUI::TestNavContains("Ball"),"Food category did not filter");
+ // Presents and the Zurg target are last in the backend table but listed with the crates.
+ CheatMenuUI::TestObjectFilter("",1);Draw();Draw();Require(NativeUI::TestNavContains("Red present")&&NativeUI::TestNavContains("Zurg target")&&!NativeUI::TestNavContains("Chicken"),"breakables are not with the crates");Capture(L"objects-crates.rgba");
+ NativeUI::TestNavFocus("Zurg target");for(int i=0;i<12;++i)Draw();NativeUI::TestNavInput(0,true,0,false);Draw();
+ Require(submitted.action==TS3CheatSpawnObject&&submitted.amount==TS3ObjectFirstBreakable+3,"Zurg target requested the wrong object");testAcknowledged=submitted.id;NativeUI::TestNavInput(0,false,0,false);Draw();
+ // Asteroids with the space props, the gold rock with the treasure, the toy capsule with the toys.
+ CheatMenuUI::TestObjectFilter("",4);Draw();Draw();Require(NativeUI::TestNavContains("Asteroid")&&NativeUI::TestNavContains("Large asteroid")&&NativeUI::TestNavContains("Space battery"),"asteroids are not with the space props");
+ CheatMenuUI::TestObjectFilter("",3);Draw();Draw();Require(NativeUI::TestNavContains("Gold rock")&&NativeUI::TestNavContains("Red stone"),"gold rock is not with the treasure");
+ CheatMenuUI::TestObjectFilter("",2);Draw();Draw();Require(NativeUI::TestNavContains("Toy capsule")&&NativeUI::TestNavContains("Ball"),"toy capsule is not with the toys");
+ NativeUI::TestNavFocus("Toy capsule");for(int i=0;i<12;++i)Draw();NativeUI::TestNavInput(0,true,0,false);Draw();
+ Require(submitted.action==TS3CheatSpawnObject&&submitted.amount==TS3ObjectCount-1,"Toy capsule requested the wrong object");testAcknowledged=submitted.id;NativeUI::TestNavInput(0,false,0,false);Draw();
+ // Animals: last category; the toy phone is the final object in the list.
+ CheatMenuUI::TestObjectFilter("",6);Draw();Draw();Require(NativeUI::TestNavContains("Chicken")&&NativeUI::TestNavContains("Toy phone")&&!NativeUI::TestNavContains("Carrot"),"Animals category did not filter");Capture(L"objects-animals.rgba");
+ NativeUI::TestNavFocus("Toy phone");for(int i=0;i<30;++i)Draw();Require(NativeUI::TestNavVisible("Toy phone"),"controller cannot reach the last animal");NativeUI::TestNavInput(0,true,0,false);Draw();
+ Require(submitted.action==TS3CheatSpawnObject&&submitted.amount==TS3ObjectFirstBreakable-1,"Toy phone requested the wrong object");testAcknowledged=submitted.id;NativeUI::TestNavInput(0,false,0,false);Draw();
+ // In All, the list follows the categories: the Zurg target comes before the first animal.
+ CheatMenuUI::TestObjectFilter("",0);Draw();Draw();Require(NativeUI::TestNavIndex("Zurg target")>=0&&NativeUI::TestNavIndex("Zurg target")<NativeUI::TestNavIndex("Ball")&&NativeUI::TestNavIndex("Toy phone")>NativeUI::TestNavIndex("Tomato"),"All does not list objects by category");
+ // Seven category buttons stay inside the 768 content width in every language.
+ for(int language=0;language<5;++language){CheatMenuUI::TestLanguage(language);Draw();Draw();Require(CheatMenuUI::TestObjectTabsRight()<=1008.5f,"object categories overflow the page");if(language==2)Capture(L"objects-animals-fr.rgba");}
+ CheatMenuUI::TestLanguage(0);CheatMenuUI::TestObjectFilter("",0);Draw();Draw();
  // Mouse: search box shown and filtering; click focus, Ctrl+A and Backspace.
  NativeUI::TestNavOff();CheatMenuUI::TestObjectFilter("tnt",0);Draw();Draw();Require(NativeUI::TestNavContains("TNT barrel")&&!NativeUI::TestNavContains("Medium barrel"),"object search did not filter");Capture(L"objects-search.rgba");
  // Search X hover (light and dark), then move away.

@@ -1,0 +1,4 @@
+// Version resource for TS3ModMenu.dll.
+#define TS3_FILE_DESCRIPTION "Toy Story 3 Mod Menu"
+#define TS3_FILE_NAME "TS3ModMenu.dll"
+#include "VersionInfo.rc2"

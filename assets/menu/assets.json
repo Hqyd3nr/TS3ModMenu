@@ -9707,6 +9707,182 @@
       "sha256": "c2c776f1c0bea2e173d77aa43b9bd14379a5e6c6f282c6a21954663bc2c10c04",
       "alphaMin": 0,
       "alphaMax": 255
+    },
+    {
+      "name": "LevelTown",
+      "file": "leveltown.rgba",
+      "width": 256,
+      "height": 144,
+      "bytes": 147456,
+      "source": "work\\CompleteEdition\\mod-menu\\world-loading\\loading_westerntown.png",
+      "sha256": "de89c1361a03170c015f689835f4ab68a0d60fc77d1e1e33dd13a796efe21853",
+      "alphaMin": 0,
+      "alphaMax": 255
+    },
+    {
+      "name": "LevelSpaceport",
+      "file": "levelspaceport.rgba",
+      "width": 256,
+      "height": 144,
+      "bytes": 147456,
+      "source": "work\\CompleteEdition\\mod-menu\\world-loading\\loading_spaceport.png",
+      "sha256": "6eea0f84ec0f4449be7a30e832b2f2c67aba8320275a5fc0eaf900a6a6b631cf",
+      "alphaMin": 0,
+      "alphaMax": 255
+    },
+    {
+      "name": "LevelGlen",
+      "file": "levelglen.rgba",
+      "width": 256,
+      "height": 144,
+      "bytes": 147456,
+      "source": "work\\CompleteEdition\\mod-menu\\world-loading\\loading_enchantedglen.png",
+      "sha256": "e3109d411c78ef0ffd44b8e0708bbe1d41a6f9f115e9dcaae6b576ee0ea5594f",
+      "alphaMin": 0,
+      "alphaMax": 255
+    },
+    {
+      "name": "LevelHaunted",
+      "file": "levelhaunted.rgba",
+      "width": 256,
+      "height": 144,
+      "bytes": 147456,
+      "source": "work\\CompleteEdition\\mod-menu\\world-loading\\loading_haunted.png",
+      "sha256": "a078b85ae47fe1ccfc8288e397aac35150ea384bdaa7c307730d56091b7ef1c2",
+      "alphaMin": 0,
+      "alphaMax": 255
+    },
+    {
+      "name": "LevelTrain",
+      "file": "leveltrain.rgba",
+      "width": 256,
+      "height": 144,
+      "bytes": 147456,
+      "source": "<workspace>\\work\\CompleteEdition\\mod-menu\\world-loading\\loading_bullseyeride.png",
+      "sha256": "a783b7353258ed41597f1c786e576536def035332af4c4186dbb5ee3b2adac78",
+      "alphaMin": 0,
+      "alphaMax": 255
+    },
+    {
+      "name": "LevelBuzzGame",
+      "file": "levelbuzzgame.rgba",
+      "width": 256,
+      "height": 144,
+      "bytes": 147456,
+      "source": "work\\CompleteEdition\\mod-menu\\world-loading\\loading_buzzonfoot.png",
+      "sha256": "6ff0a629b4aa9874800ece7f3f8402df30556a84288c91811b6bf3c4dc28e264",
+      "alphaMin": 0,
+      "alphaMax": 255
+    },
+    {
+      "name": "LevelBuzzInside",
+      "file": "levelbuzzinside.rgba",
+      "width": 256,
+      "height": 144,
+      "bytes": 147456,
+      "source": "work\\CompleteEdition\\mod-menu\\world-loading\\loading_buzzzurg.png",
+      "sha256": "b769cbbf8efcf35be6e76661a964b4eaa16bac6aa0f7c14e3f8b23ec3285dba5",
+      "alphaMin": 0,
+      "alphaMax": 255
+    },
+    {
+      "name": "LevelAndys",
+      "file": "levelandys.rgba",
+      "width": 256,
+      "height": 144,
+      "bytes": 147456,
+      "source": "work\\CompleteEdition\\mod-menu\\world-loading\\loading_andysroom.png",
+      "sha256": "3393647fcd6fd3c0d6fe5a19b6b09729e85e4eebbe8a11ead227c9ae6bf532bf",
+      "alphaMin": 0,
+      "alphaMax": 255
+    },
+    {
+      "name": "LevelDaycare",
+      "file": "leveldaycare.rgba",
+      "width": 256,
+      "height": 144,
+      "bytes": 147456,
+      "source": "work\\CompleteEdition\\mod-menu\\world-loading\\loading_daycare.png",
+      "sha256": "c5f5622541d24d690850681d09141ae07bde58817127e66001f00ab582877aac",
+      "alphaMin": 0,
+      "alphaMax": 255
+    },
+    {
+      "name": "LevelBonnie",
+      "file": "levelbonnie.rgba",
+      "width": 256,
+      "height": 144,
+      "bytes": 147456,
+      "source": "work\\CompleteEdition\\mod-menu\\world-loading\\loading_bonniesroom.png",
+      "sha256": "df77ea45cb63dd3a5e71ab1946ad49f07822e27e4f3958493c995e0fd5216880",
+      "alphaMin": 0,
+      "alphaMax": 255
+    },
+    {
+      "name": "LevelBonnieRocket",
+      "file": "levelbonnierocket.rgba",
+      "width": 256,
+      "height": 144,
+      "bytes": 147456,
+      "source": "work\\CompleteEdition\\mod-menu\\world-loading\\loading_bonnierocket.png",
+      "sha256": "9b9b0cf2854d9b2349925cde79a77ae9e4edfc8400b129061d6c41679b0caa70",
+      "alphaMin": 0,
+      "alphaMax": 255
+    },
+    {
+      "name": "LevelPrison",
+      "file": "levelprison.rgba",
+      "width": 256,
+      "height": 144,
+      "bytes": 147456,
+      "source": "work\\CompleteEdition\\mod-menu\\world-loading\\loading_prisonbreak.png",
+      "sha256": "40b3105720cf8d42913ee1688770eea4630bd28c53a119e423c2c34162c93fd9",
+      "alphaMin": 0,
+      "alphaMax": 255
+    },
+    {
+      "name": "LevelBakery",
+      "file": "levelbakery.rgba",
+      "width": 256,
+      "height": 144,
+      "bytes": 147456,
+      "source": "work\\CompleteEdition\\mod-menu\\world-loading\\loading_hauntedb.png",
+      "sha256": "1af9d28812ee04cdebead8ed6ed3d80e5aad20aad0e512e9bc1d84a6f623cb52",
+      "alphaMin": 0,
+      "alphaMax": 255
+    },
+    {
+      "name": "LevelJunkyard",
+      "file": "leveljunkyard.rgba",
+      "width": 256,
+      "height": 144,
+      "bytes": 147456,
+      "source": "work\\CompleteEdition\\mod-menu\\world-loading\\loading_junkyard.png",
+      "sha256": "f28621093fc65308f82e919fc660bda1a05322d496117b690b43068f2870ced4",
+      "alphaMin": 0,
+      "alphaMax": 255
+    },
+    {
+      "name": "SkeletonKey",
+      "file": "skeletonkey.rgba",
+      "width": 64,
+      "height": 64,
+      "bytes": 16384,
+      "alphaMin": 0,
+      "alphaMax": 255,
+      "source": "game\\icon_skeletonkey.png",
+      "sha256": "ee384c051ef8c995ae787d85dac551467a04b0dc3e06887619ead33986c0948b"
+    },
+    {
+      "name": "LevelBasement",
+      "file": "levelbasement.rgba",
+      "width": 256,
+      "height": 144,
+      "bytes": 147456,
+      "source": "<workspace>\\work\\CompleteEdition\\mod-menu\\world-loading\\loading_andysbasement.png",
+      "sha256": "75e32b9c10253e5e6d078c5ad468b977d50ae15bd046b3b0f8a994d335af5017",
+      "alphaMin": 0,
+      "alphaMax": 255
     }
   ],
   "notes": [

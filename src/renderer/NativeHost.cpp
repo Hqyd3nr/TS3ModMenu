@@ -162,7 +162,7 @@ static bool Initialize(){
  ps.DepthStencilState.DepthEnable=FALSE;ps.DepthStencilState.StencilEnable=FALSE;
  auto& blend=ps.BlendState.RenderTarget[0];blend.BlendEnable=TRUE;blend.SrcBlend=D3D12_BLEND_SRC_ALPHA;blend.DestBlend=D3D12_BLEND_INV_SRC_ALPHA;blend.BlendOp=D3D12_BLEND_OP_ADD;blend.SrcBlendAlpha=D3D12_BLEND_ONE;blend.DestBlendAlpha=D3D12_BLEND_INV_SRC_ALPHA;blend.BlendOpAlpha=D3D12_BLEND_OP_ADD;blend.RenderTargetWriteMask=D3D12_COLOR_WRITE_ENABLE_ALL;
  if(FAILED(rt.device->CreateGraphicsPipelineState(&ps,IID_PPV_ARGS(&rt.pipeline))))return false;
- for(unsigned i=0;i<rt.count;++i){auto& f=rt.frames[i];if(FAILED(rt.device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT,IID_PPV_ARGS(&f.allocator))))return false;auto hp=Heap(D3D12_HEAP_TYPE_UPLOAD);auto bd=Buffer(sizeof(NativeVertex)*240000);if(FAILED(rt.device->CreateCommittedResource(&hp,D3D12_HEAP_FLAG_NONE,&bd,D3D12_RESOURCE_STATE_GENERIC_READ,nullptr,IID_PPV_ARGS(&f.vertices))))return false;D3D12_RANGE empty={};if(FAILED(f.vertices->Map(0,&empty,&f.mapped)))return false;}
+ for(unsigned i=0;i<rt.count;++i){auto& f=rt.frames[i];if(FAILED(rt.device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT,IID_PPV_ARGS(&f.allocator))))return false;auto hp=Heap(D3D12_HEAP_TYPE_UPLOAD);auto bd=Buffer(sizeof(NativeVertex)*2*kMaxVertices);if(FAILED(rt.device->CreateCommittedResource(&hp,D3D12_HEAP_FLAG_NONE,&bd,D3D12_RESOURCE_STATE_GENERIC_READ,nullptr,IID_PPV_ARGS(&f.vertices))))return false;D3D12_RANGE empty={};if(FAILED(f.vertices->Map(0,&empty,&f.mapped)))return false;}
  if(FAILED(rt.device->CreateCommandList(0,D3D12_COMMAND_LIST_TYPE_DIRECT,rt.frames[0].allocator,nullptr,IID_PPV_ARGS(&rt.list))))return false;rt.list->Close();
  const DWORD pixel=0xffffffff;rt.white=CreateTextureRGBA(&rt,1,1,&pixel);if(!rt.white)return false;rt.ready=true;return true;
 }
@@ -191,7 +191,7 @@ static void Draw(){
  unsigned i=rt.swap->GetCurrentBackBufferIndex();if(i>=rt.count){Close("the menu could not be drawn");return;}auto& f=rt.frames[i];if(!Wait(f.fence)){rt.failed=true;Close("the menu could not be drawn");return;}
  if(!f.buffer){if(FAILED(rt.swap->GetBuffer(i,IID_PPV_ARGS(&f.buffer)))){Close("the menu could not be drawn");return;}auto d=f.buffer->GetDesc();rt.width=(unsigned)d.Width;rt.height=d.Height;auto handle=rt.rtv->GetCPUDescriptorHandleForHeapStart();handle.ptr+=i*rt.rtvSize;rt.device->CreateRenderTargetView(f.buffer,nullptr,handle);}
  if(!NativeUI::NewFrame(rt.window,rt.width,rt.height)){Close("the menu could not be drawn");return;}
- if(WarningVisible())CheatMenuUI::DrawAssetWarning(&rt);else CheatMenuUI::Draw(&rt);
+ if(WarningVisible())CheatMenuUI::DrawAssetWarning(&rt);else if(open)CheatMenuUI::Draw(&rt);
  if((!open&&!WarningVisible())||NativeUI::Overflowed()||rt.failed){Close("the menu could not be drawn");return;}
  float reveal[3]={};bool revealing=NativeUI::Reveal(reveal);unsigned oldCount=revealing?NativeUI::revealVertexCount:0;
  if(oldCount)memcpy(f.mapped,NativeUI::revealVertices,oldCount*sizeof(NativeVertex));

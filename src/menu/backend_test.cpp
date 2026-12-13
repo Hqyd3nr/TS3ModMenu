@@ -17,6 +17,11 @@ static Vec position;
 static ULONG_PTR A(ULONG_PTR p){return (ULONG_PTR)module+p;}
 template<class T>static T& At(void* p,SIZE_T o){return *(T*)((BYTE*)p+o);}
 static void* Player(){return 0;}
+static void* Players(){return 0;}
+// The main file's XInput reader (used by flight and the Shooting Gallery trigger).
+struct FlightPad {DWORD packet;WORD buttons;BYTE lt,rt;SHORT lx,ly,rx,ry;};
+static FlightPad testPad;static bool testPadConnected;
+static bool ReadFlightPad(FlightPad& pad){pad=testPad;return testPadConnected;}
 static void* resolvedTestActor;
 static bool Prefix(const char* a,const char* b){while(*b)if(*a++!=*b++)return false;return true;}
 static bool Contains(const char* a,const char* b){for(;*a;++a)if(Prefix(a,b))return true;return !*b;}
@@ -36,9 +41,18 @@ typedef void*(*RewardPropertyFn)(void*,int,const char*);
 typedef const char*(*RewardValueFn)(void*,int);
 static bool RewardWorldIsToyBox(void*,RewardPropertyFn,RewardValueFn){return true;}
 static const char* RewardWorldProperty(void*,int,const char*,RewardPropertyFn,RewardValueFn){return "st_daycare";}
-namespace MenuInputGate{static bool external;static void SetExternalMenu(bool v){external=v;}static void InitializeExternal(){}static bool hooksReady=true;static volatile LONG gameplayTick;static bool ConsoleOpen(){return false;}}
+namespace MenuInputGate{static volatile LONG galleryClick,galleryBlockClick;static bool external;static void SetExternalMenu(bool v){external=v;}static void InitializeExternal(){}static bool hooksReady=true;static volatile LONG gameplayTick;static bool ConsoleOpen(){return false;}}
 #include "../backend/ModDiagnostics.h"
 #include "../backend/ModMenuBridge.cpp"
+// The game's World_SetWorldPath, faked: records the folder name it was handed.
+static char testWorldPath[64];static int testWorldSlot=-1;
+static void TestSetWorldPath(void*,const char* name,int slot){lstrcpynA(testWorldPath,name?name:"",sizeof(testWorldPath));testWorldSlot=slot;}
+// A fake sound bank table for the gallery sound line: testTable's lines, then the end of the file.
+static const char* testTable[4];static unsigned testLine;
+static bool TestReadLine(void*,char* buffer,unsigned size){const char* t=testTable[testLine];if(!t)return false;++testLine;unsigned i=0;for(;t[i]&&i+1<size;++i)buffer[i]=t[i];buffer[i]=0;return true;}
+static unsigned TestReadTable(unsigned& gallery){char buffer[0x800];unsigned n=0;gallery=0;testLine=0;
+ for(bool more=CheatMenuBridge::GallerySound::FirstLine(0,buffer,sizeof(buffer));more;more=CheatMenuBridge::GallerySound::ReadLine(0,buffer,sizeof(buffer))){++n;if(lstrcmpA(buffer,CheatMenuBridge::GallerySound::line)==0)++gallery;}
+ return n;}
 static unsigned tests,failures;
 static void CheckAt(bool v,unsigned line){++tests;if(!v){++failures;char b[96];DWORD n;int len=wsprintfA(b,"FAILED line %u (check %u)\r\n",line,tests);WriteFile(GetStdHandle(STD_OUTPUT_HANDLE),b,len,&n,0);}}
 #define Check(...) CheckAt((__VA_ARGS__),__LINE__)
@@ -235,6 +249,8 @@ extern "C" void TestEntry(){
  cmd.id=0;Check(!a->Submit(&cmd,sizeof(cmd)));cmd.id=1;cmd.contextId=0;Check(!a->Submit(&cmd,sizeof(cmd)));cmd.contextId=1;
  cmd.action=99;Check(!a->Submit(&cmd,sizeof(cmd)));cmd.action=TS3CheatFlightSpeed;cmd.value=0;Check(!a->Submit(&cmd,sizeof(cmd)));
  cmd.value=201;Check(!a->Submit(&cmd,sizeof(cmd)));cmd.value=30;Check(a->Submit(&cmd,sizeof(cmd)));Check(queueState==2&&queued.value==30);Check(!a->Submit(&cmd,sizeof(cmd)));queueState=0;
+ // Turning flight on may carry the remembered speed (1-200) or 0.
+ cmd.action=TS3CheatFlightToggle;cmd.value=500;Check(!a->Submit(&cmd,sizeof(cmd)));cmd.value=30;Check(a->Submit(&cmd,sizeof(cmd)));queueState=0;cmd.value=0;Check(a->Submit(&cmd,sizeof(cmd)));queueState=0;
  cmd.action=TS3CheatAddCoins;cmd.amount=0;Check(!a->Submit(&cmd,sizeof(cmd)));cmd.amount=0x80000000U;Check(!a->Submit(&cmd,sizeof(cmd)));cmd.amount=100;Check(a->Submit(&cmd,sizeof(cmd)));queueState=0;
  a->SetOpen(0);Check(!Open()&&!MenuInputGate::external);Check(!a->Submit(&cmd,sizeof(cmd)));a->SetOpen(1);openTick=(LONG)(GetTickCount()-751);Check(!Open());
  TS3CheatSnapshot snap={};Check(!a->ReadSnapshot(0,sizeof(snap)));Check(!a->ReadSnapshot(&snap,sizeof(snap)-1));
@@ -280,6 +296,54 @@ extern "C" void TestEntry(){
  PlayerObjects::god=true;PlayerObjects::Protect(c,false);Check(PlayerObjects::god);PlayerObjects::Toggle(c);Check(!PlayerObjects::god);
  PlayerObjects::spawnPending=true;cmd.action=TS3CheatFlightToggle;Execute(cmd,c);Check(result==TS3CheatBusy);PlayerObjects::spawnPending=false;
  
+ // Animals: carryable, fit the spawn buffer once formatted, and carry no placement IDs or quest components
+ // (those would tie a spawned animal to a Western Town or Sunnyside mission). Only Mr. Wobbles has a variant.
+ {auto has=[](const char* s,const char* w){for(;*s;++s){int k=0;while(w[k]&&s[k]==w[k])++k;if(!w[k])return true;}return false;};
+  for(unsigned i=0;i<TS3ObjectAnimals;++i){const char* t=PlayerObjects::animalParams[i];char out[768];
+   Check(lstrlenA(t)<700&&has(t,"propCarryable=True;")&&has(t,"model_name=characters/")&&has(t,"behaviorMapFile=characters/"));
+   Check(!has(t,"Meridian")&&!has(t,"_Uuid")&&!has(t,"AddComponent_Chicken")&&!has(t,"AddComponent_Goat")&&!has(t,"AddComponent_Pig")&&!has(t,"AddComponent_CubeBunny"));
+   Check(has(t,"%")==(TS3ObjectProps+i==PlayerObjects::mrWobbles));
+   wsprintfA(out,t,12U);Check(lstrlenA(out)<700&&!has(out,"%"));}
+  char wobbles[768];wsprintfA(wobbles,PlayerObjects::animalParams[PlayerObjects::mrWobbles-TS3ObjectProps],7U);Check(has(wobbles,"model_name=characters/Pets/MrWobbles07;"));
+  // Breakables: fit wsprintf's 1024-character limit, never carry the stagecoach script (it would unlock a
+  // Toy Barn delivery), and get the exploder component with the native piece names.
+  for(unsigned i=0;i<PlayerObjects::breakableCount;++i){const auto& b=PlayerObjects::BreakableAt(i);char out[1024];
+   PlayerObjects::BreakableParams(out,b);
+   Check(lstrlenA(out)<1000&&!has(out,"%")&&!has(out,"Stagecoach")&&!has(out,"ai=")&&has(out,"propCarryable=False;"));
+   Check(!has(out,"Carriable")&&has(out,"AddComponent_DynamicExploder=True;"));
+   Check(has(out,"dynexp/hideActor=1;")&&has(out,"enableShutdown=True;"));
+   char model[96],piece[96],oct[96];wsprintfA(model,"model_name=%s;",b.model);wsprintfA(piece,"dynexp/lastpiece=%s%u;",b.piece,b.last);wsprintfA(oct,"dynexp/octfile=%s;",b.octfile);
+   Check(has(out,model)&&has(out,piece)&&has(out,oct)&&b.reach>b.lift*0.9f&&b.ahead>b.reach);
+   // Each breakable maps back to its own menu entry.
+   Check(PlayerObjects::BreakableFor(PlayerObjects::BreakableObject(i))==int(i));}
+  // Every prop, the _BR barrels, crate and parcel included, stays an ordinary carry prop as in 1.2.1.
+  for(unsigned i=0;i<TS3ObjectProps;++i)Check(PlayerObjects::BreakableFor(i)<0);
+  Check(PlayerObjects::BreakableFor(TS3ObjectFirstExtra)<0&&PlayerObjects::BreakableFor(TS3ObjectProps)<0&&PlayerObjects::BreakableFor(TS3ObjectFirstBreakable)==0);
+  char present[1024];PlayerObjects::BreakableParams(present,PlayerObjects::breakables[0]);
+  Check(has(present,"model_name=objects/ps_wt_presentred_br;rootNode=PS_WT_PresentRed;dynexp/piece=Piece_PresentRed_;dynexp/lastpiece=Piece_PresentRed_5;dynexp/octfile=objects/ps_wt_presentred_br;"));
+  // Asteroids: SimpleAsteroid.sx's piece setup (pieces roid1_0..roid1_24 in their own file).
+  char roid[1024];PlayerObjects::BreakableParams(roid,PlayerObjects::breakables[4]);
+  Check(has(roid,"model_name=objects/Roid1;dynexp/piece=roid1_;dynexp/lastpiece=roid1_24;dynexp/octfile=objects/Roid1Pieces;")&&!has(roid,"rootNode"));
+  // Asteroid pieces stay solid long enough to see, and the asteroid uses a sound Toy Box actually loads.
+  Check(has(roid,"dynexp/sound=rock_explode;")&&!has(roid,"asteroid_explode")&&!has(roid,"Zurg_Explode")&&has(roid,"dynexp/stayOpaqueTime=3.0;"));
+  // Presents break exactly as the stagecoach sets them up.
+  Check(has(present,"dynexp/stayOpaqueTime=0.5;")&&has(present,"dynexp/radialExpScale=5.0;")&&has(present,"dynexp/sound=small_wood_break;dynexp/particleFX1=Shack_Dust;"));
+  // Gold rock: model only, nothing that ties it to the mining quest. Toy capsule: the native capsule
+  // script with a lock filled in and no Meridian placement IDs.
+  Check(!has(PlayerObjects::goldRockParams,"ENV_GoldOre")&&!has(PlayerObjects::goldRockParams,"Uuid")&&has(PlayerObjects::goldRockParams,"model_name=objects/ENV_DS_RockWithGold_Large_BR;"));
+  char capsule[1024];wsprintfA(capsule,PlayerObjects::capsuleParams,PlayerObjects::capsuleLocks[0]);
+  Check(lstrlenA(capsule)<1000&&!has(capsule,"%")&&!has(capsule,"Uuid")&&!has(capsule,"Meridian")&&has(capsule,"ai=objects/CapsuleBob.sx;")&&has(capsule,"LockState=AVAILABLE;")&&has(capsule,"Lock=BC_"));
+  Check(PlayerObjects::capsuleLockCount>100);
+  for(unsigned i=1;i<PlayerObjects::capsuleLockCount;++i)Check(lstrcmpiA(PlayerObjects::capsuleLocks[i-1],PlayerObjects::capsuleLocks[i])<0);}
+ Check(PlayerObjects::Touching({0,0,0},{1,0.5f,1},1.5f)&&PlayerObjects::Touching({0,0,0},{0,-1.9f,1.4f},1.5f));
+ Check(!PlayerObjects::Touching({0,0,0},{1.1f,0,1.1f},1.5f)&&!PlayerObjects::Touching({0,0,0},{0,2,0},1.5f)&&!PlayerObjects::Touching({0,0,0},{0,-2.5f,0},1.5f));
+ Check(PlayerObjects::Touching({0,0,0},{3,0,3},5.3f)&&!PlayerObjects::Touching({0,0,0},{3,0,3},3.2f));
+ Check(PlayerObjects::breakIntactEnd==PlayerObjects::breakIntact+TS3ObjectBreakables&&PlayerObjects::toyCapsule==TS3ObjectCount-1&&PlayerObjects::goldRock==TS3ObjectFirstExtra);
+ Check(lstrcmpA(LogNames::objects[TS3ObjectProps],"Chicken")==0&&lstrcmpA(LogNames::objects[TS3ObjectFirstBreakable-1],"Toy phone")==0);
+ Check(lstrcmpA(LogNames::objects[TS3ObjectFirstBreakable],"Red present")==0&&lstrcmpA(LogNames::objects[TS3ObjectFirstBreakable+3],"Zurg target")==0);
+ Check(lstrcmpA(LogNames::objects[TS3ObjectFirstExtra-1],"Large asteroid")==0&&lstrcmpA(LogNames::objects[TS3ObjectFirstExtra],"Gold rock")==0&&lstrcmpA(LogNames::objects[TS3ObjectCount-1],"Toy capsule")==0);
+ // The toy capsule is Toy Box only, before anything is queued.
+ {Context story=c;story.toyBox=false;PlayerObjects::Request(story,PlayerObjects::toyCapsule);Check(result==TS3CheatNoGame&&!PlayerObjects::spawnPending);}
  cmd.action=TS3CheatClearObjects;cmd.amount=0;Check(a->Submit(&cmd,sizeof(cmd)));queueState=0;
  PlayerObjects::Request(c,TS3ObjectCount);Check(PlayerObjects::spawnPending&&PlayerObjects::spawnIndex==TS3ObjectCount);PlayerObjects::spawnPending=false;
  PlayerObjects::trackedContext=false;PlayerObjects::Observe(c,true);PlayerObjects::spawned[0]=123;PlayerObjects::spawnedActors[0]=actor;
@@ -299,10 +363,10 @@ extern "C" void TestEntry(){
  Check(PlayerObjects::Count()==1);resolvedTestActor=0;
  Check(PlayerObjects::Count()==0&&PlayerObjects::spawned[0]==0);Check(PlayerObjects::Count()==0);
  // More than eight props retain ownership and carry repair state across growth.
- PlayerObjects::spawned[7]=456;PlayerObjects::spawnedActors[7]=prop;PlayerObjects::carryFixFrames[7]=12;
+ PlayerObjects::spawned[7]=456;PlayerObjects::spawnedActors[7]=prop;PlayerObjects::carryFixFrames[7]=12;PlayerObjects::breakTicks[7]=PlayerObjects::breakIntact;
  Check(PlayerObjects::Grow()&&PlayerObjects::capacity==16);
- Check(PlayerObjects::spawned[7]==456&&PlayerObjects::spawnedActors[7]==prop&&PlayerObjects::carryFixFrames[7]==12);
- Check(!PlayerObjects::spawned[8]&&!PlayerObjects::spawnedActors[8]&&!PlayerObjects::carryFixFrames[8]);
+ Check(PlayerObjects::spawned[7]==456&&PlayerObjects::spawnedActors[7]==prop&&PlayerObjects::carryFixFrames[7]==12&&PlayerObjects::breakTicks[7]==PlayerObjects::breakIntact);
+ Check(!PlayerObjects::spawned[8]&&!PlayerObjects::spawnedActors[8]&&!PlayerObjects::carryFixFrames[8]&&!PlayerObjects::breakTicks[8]);PlayerObjects::breakTicks[7]=0;
  PlayerObjects::spawned[7]=0;PlayerObjects::spawnedActors[7]=0;PlayerObjects::carryFixFrames[7]=0;
  PlayerObjects::spawned[15]=456;PlayerObjects::spawnedActors[15]=prop;resolvedTestActor=prop;
  Check(PlayerObjects::OwnedSpawn(15,prop,actor)&&PlayerObjects::Count()==1);
@@ -639,6 +703,54 @@ extern "C" void TestEntry(){
   q.action=TS3CheatWorldSky;for(unsigned i=0;i<4;++i){q.amount=i;Check(Submit(&q,sizeof(q)));queueState=0;}q.amount=4;Check(!Submit(&q,sizeof(q)));
   q.action=TS3CheatTeleportPlace;for(unsigned i=0;i<TS3PlaceCount;++i){q.amount=i;Check(Submit(&q,sizeof(q)));queueState=0;}q.amount=TS3PlaceCount;Check(!Submit(&q,sizeof(q)));
   q.action=TS3CheatClearVehicles;q.amount=0;Check(Submit(&q,sizeof(q)));queueState=0;
+  q.action=TS3CheatTravelWorld;for(unsigned i=0;i<TS3WorldCount;++i){q.amount=i;Check(Submit(&q,sizeof(q)));queueState=0;}q.amount=TS3WorldCount;Check(!Submit(&q,sizeof(q)));
+  Check(lstrcmpA(LogNames::worlds[0],"Western Town")==0&&lstrcmpA(WorldTravel::levels[3],"HauntedHouse_Tutorial")==0&&WorldTravel::townArrival[1]==5);
+  // Shooting Gallery controls: off unless the game code they use checks out; a pulled RT then clicks nothing.
+  GalleryTrigger::Install();Check(!GalleryTrigger::ready);
+  testPadConnected=true;testPad.rt=255;testPad.buttons=0x0200;GalleryTrigger::Frame();Check(!MenuInputGate::galleryClick);testPadConnected=false;testPad.rt=0;testPad.buttons=0;
+  // Shooting Gallery sounds: nothing is patched without the game's code; the bank line is handed over once,
+  // at the end of a table that lacks it, again on a fresh read, and never when the table already has it.
+  GallerySound::Install();Check(!GallerySound::installed);
+  {GallerySound::ReadLineFn old=GallerySound::original;GallerySound::original=TestReadLine;unsigned gallery;
+   testTable[0]="a.fev,a.bank\r\n";testTable[1]="b.fev,b.bank";testTable[2]=0;
+   Check(TestReadTable(gallery)==3&&gallery==1&&GallerySound::added);char buffer[0x800];Check(!GallerySound::ReadLine(0,buffer,sizeof(buffer)));
+   Check(TestReadTable(gallery)==3&&gallery==1);
+   testTable[1]="shooting_gallery.fev,shooting_gallery_shooting_gallery_se.bank\r\n";Check(TestReadTable(gallery)==2&&gallery==0);
+   testTable[0]=0;testLine=0;GallerySound::listed=GallerySound::given=false;Check(!GallerySound::ReadLine(0,buffer,10));
+   GallerySound::original=old;GallerySound::added=false;}
+  // Debug worlds: levels and maps the PC game never loads.
+  q.action=TS3CheatDebugItem;for(unsigned i=0;i<TS3DebugItemCount;++i){q.amount=i;Check(Submit(&q,sizeof(q)));queueState=0;}q.amount=TS3DebugItemCount;Check(!Submit(&q,sizeof(q)));
+  q.action=TS3CheatDebugItem+1;q.amount=0;Check(!Submit(&q,sizeof(q)));
+  Check(lstrcmpA(WorldTravel::debugWorlds[3].row,"TrainStub")==0&&lstrcmpA(WorldTravel::debugWorlds[4].row,"ST_BuzzFlight")==0&&lstrcmpA(WorldTravel::debugWorlds[5].row,"ShootingGallery")==0&&
+   lstrcmpA(WorldTravel::debugWorlds[8].row,"holoempty")==0&&!WorldTravel::debugWorlds[8].files);
+  // Andy's basement moved to Teleport's story worlds; galleryItem points at the gallery's row.
+  for(unsigned i=0;i<TS3DebugItemCount;++i)Check(lstrcmpiA(WorldTravel::debugWorlds[i].row,"ST_AndysBasement")!=0);
+  Check(lstrcmpA(WorldTravel::debugWorlds[WorldTravel::galleryItem].row,"ShootingGallery")==0&&!WorldTravel::debugWorlds[WorldTravel::galleryItem].files);
+  // Log names are the menu's names, without platform tags.
+  Check(lstrcmpA(LogNames::debugItems[5],"Shooting Gallery")==0&&lstrcmpA(LogNames::debugItems[8],"Empty test map")==0&&
+   lstrcmpA(LogNames::debugItems[11],"Story mode hub")==0&&lstrcmpA(LogNames::debugItems[13],"Enchanted Glen outside")==0&&lstrcmpA(LogNames::debugItems[TS3DebugItemCount-1],"Teeny Racer ring test")==0);
+  {auto has=[](const char* s,const char* t){for(;*s;++s){const char *x=s,*y=t;while(*x&&*y&&*x==*y){++x;++y;}if(!*y)return true;}return false;};
+   for(unsigned i=0;i<TS3DebugItemCount;++i)Check(!has(LogNames::debugItems[i],"PS3")&&!has(LogNames::debugItems[i],"(Wii)"));}
+  // Shooting Gallery menu state: without the game's code, never the gallery and never a Debug world.
+  {Context g;Check(!GalleryContext(0,g)&&!InGallery()&&Place(true)==0&&Place(false)==0);}
+  // The story mode hub borrows HoloTest and starts at Woody's locator; the Skate Park keeps its row and gets a locator.
+  Check(lstrcmpA(WorldTravel::debugWorlds[11].row,"HoloTest")==0&&lstrcmpA(WorldTravel::debugWorlds[11].files,"gui_storymode")==0&&
+   lstrcmpA(WorldTravel::debugWorlds[11].spawn,"LOC_Woody|Transform")==0&&!WorldTravel::debugWorlds[1].files&&WorldTravel::debugWorlds[1].spawn);
+  for(unsigned i=0;i<TS3DebugItemCount;++i)Check(WorldTravel::debugWorlds[i].row&&*WorldTravel::debugWorlds[i].row);
+  // Without the game's code the borrowed-row relays stay off.
+  WorldTravel::InstallRedirect();Check(!WorldTravel::redirectReady);
+  // World path swap: the current item's row gets its folder; another slot is left alone; another world ends the item.
+  {WorldTravel::SetWorldPathFn old=WorldTravel::setWorldPath;WorldTravel::setWorldPath=TestSetWorldPath;
+   WorldTravel::redirect=-1;WorldTravel::SetWorldPath(0,"HoloTest",0);Check(lstrcmpA(testWorldPath,"HoloTest")==0&&testWorldSlot==0);
+   WorldTravel::redirect=11;WorldTravel::SetWorldPath(0,"HoloTest",0);Check(lstrcmpA(testWorldPath,"gui_storymode")==0&&lstrcmpA(WorldTravel::mainWorld,"gui_storymode")==0&&WorldTravel::redirect==11);
+   WorldTravel::SetWorldPath(0,"HoloTest",1);Check(lstrcmpA(testWorldPath,"HoloTest")==0&&testWorldSlot==1&&WorldTravel::redirect==11);
+   WorldTravel::SetWorldPath(0,"WesternTown",0);Check(lstrcmpA(testWorldPath,"WesternTown")==0&&WorldTravel::redirect==-1&&lstrcmpA(WorldTravel::mainWorld,"WesternTown")==0);
+   WorldTravel::redirect=1;WorldTravel::SetWorldPath(0,"WT_SkatePark",0);Check(lstrcmpA(testWorldPath,"WT_SkatePark")==0&&WorldTravel::redirect==1);
+   WorldTravel::redirect=-1;WorldTravel::mainWorld[0]=0;WorldTravel::setWorldPath=old;}
+  // Story Mode worlds follow the four Toy Box ones; Andy's Basement follows Andy's House; each two-part level keeps its parts together.
+  Check(!WorldTravel::IsStory(TS3ToyBoxWorldCount-1)&&WorldTravel::IsStory(TS3ToyBoxWorldCount)&&WorldTravel::IsStory(TS3WorldCount-1)&&!WorldTravel::IsStory(TS3WorldCount));
+  Check(lstrcmpA(WorldTravel::levels[4],"ST_Train")==0&&lstrcmpA(WorldTravel::levels[6],"ST_AndysBasement")==0&&lstrcmpA(WorldTravel::levels[8],"ST_Bonnie_Woody_Rocket")==0&&lstrcmpA(WorldTravel::levels[10],"ST_BuzzGame_INT")==0&&lstrcmpA(WorldTravel::levels[TS3WorldCount-1],"ST_JunkYard")==0);
+  Check(lstrcmpA(LogNames::worlds[6],"Andy's Basement")==0&&lstrcmpA(LogNames::worlds[8],"Bonnie's House, part 2")==0&&lstrcmpA(LogNames::worlds[10],"Buzz Video Game, part 2")==0&&lstrcmpA(LogNames::worlds[TS3WorldCount-1],"Junkyard")==0);
   unsigned slotActions[]={TS3CheatRememberPosition,TS3CheatReturnPosition,TS3CheatClearPosition};for(unsigned act:slotActions){q.action=act;q.amount=5;Check(Submit(&q,sizeof(q)));queueState=0;q.amount=6;Check(!Submit(&q,sizeof(q)));}
   q.action=TS3CheatRunMultiplier;q.value=.5f;Check(Submit(&q,sizeof(q)));queueState=0;q.value=5;Check(Submit(&q,sizeof(q)));queueState=0;q.value=5.1f;Check(!Submit(&q,sizeof(q)));
   union {unsigned bits;float value;} nan;nan.bits=0x7fc00000;q.value=nan.value;Check(!Submit(&q,sizeof(q)));

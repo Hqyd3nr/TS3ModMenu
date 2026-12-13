@@ -5,16 +5,28 @@
 namespace LogNames {
 static const char* const places[TS3PlaceCount]={"Town","Farm","Suburbs","Bandit hideout","Quarry","Stagecoach","Sid's Haunted House",
  "Enchanted Glen","Zurg's Spaceport","Stunt Park","Skate Park"};
+static const char* const worlds[TS3WorldCount]={"Western Town","Inside Zurg's Spaceport","Inside Enchanted Glen","Inside Sid's Haunted House",
+ "Train Rescue","Andy's House","Andy's Basement","Bonnie's House, part 1","Bonnie's House, part 2","Buzz Video Game, part 1","Buzz Video Game, part 2",
+ "Sunnyside Daycare","Prison Break","Haunted Bakery","Junkyard"};
+// Debug items by the names the menu shows.
+static const char* const debugItems[TS3DebugItemCount]={"Stunt Park world","Skate Park world","Trendy town",
+ "Train Rescue train","Buzz flight","Shooting Gallery","Test playground","Model viewer","Empty test map",
+ "Trendy town, no AI","Trendy town, no buildings","Story mode hub","Story game board","Enchanted Glen outside",
+ "Haunted House outside","Space Port outside","Andy's room set","Andy's hallway set","Buzz's planet set",
+ "Woody and Bullseye's train","Bonnie's house set","Bonnie's house set 2","Peter's test map","Teeny Racer ring test"};
 static const char* const objects[TS3ObjectCount]={
  "Medium barrel","Large barrel","Breakable barrel","Large breakable barrel","Wooden crate","Breakable crate","Huge crate","Parcel","TNT barrel",
  "Ball","AA battery","D battery","9-volt battery","Andy's phone","Crushed cube","Huge crushed cube",
  "Small money bag","Money bag","Large money bag","Red stone",
  "Space battery","Space parcel A","Space parcel B",
- "Carrot","Corn","Pumpkin","Tomato"};
+ "Carrot","Corn","Pumpkin","Tomato",
+ "Chicken","Pink pig","Brown pig","Cow","Goat","Cube bunny","Cube cat","Cube dino","Cube octopus",
+ "Mr. Wobbles","Plastic cow","Plastic elephant","Plastic giraffe","Plastic hippo","Plastic lion","Plastic owl","Jack-in-the-box","Toy phone",
+ "Red present","Polka-dot present","Striped present","Zurg target","Asteroid","Large asteroid","Gold rock","Toy capsule"};
 // Native vehicle index -> name and variant (the menu groups them into five cards).
 static const char* const vehicles[TS3VehicleCount]={"Sports car","Teeny Racer, blue & white","Sports car, monster","Zurg's car","Bullseye","Dragon",
  "Teeny Racer, black","Teeny Racer, blue flames","Teeny Racer, flowers","Teeny Racer, red","Bullseye, Bizarro","Zurg's car, monster"};
-static const char* const skies[4]={"Western","Sid's Haunted House","Enchanted Glen","Zurg's Spaceport"};
+static const char* const skies[4]={"Western Town","Sid's Haunted House","Enchanted Glen","Zurg's Spaceport"};
 // Weapon 0 is the character's own default weapon; the menu offers 1..8.
 static const char* const weapons[9]={"Default weapon","Lightning Rod","UFO Gun","Fairy Wand","Blaster","Pickaxe","Toolbox","Camera","Pict-O-Matic"};
 

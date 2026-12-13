@@ -767,7 +767,7 @@ inline constexpr Glyph kGlyphs[]={
  {8217,921,374,6,14,0,-14,6.000000f},
  {8230,931,374,18,4,0,-4,18.000000f},
 };
-enum IconIndex { Player, Woody, Jessie, Fly, Wings, Coins, Coin, PixarBalls, Weapons, Tools, Speed, Jump, Teleport, Position, Unlock, Lock, PlayerActions, Characters, Close, Info, GameLogo, Lightning, UfoGun, Wand, Camera, Pickaxe, Star, Bullseye, Zurg, Dragon, Shield, GameCursor, GamePointer, NpcTown, NpcAlien, NpcBandit, NpcRed, NpcGreen, NpcPurple, NpcCaptain, NpcRobot, NpcGargoyle, NpcFairy, Warning, NpcPioneer, NpcMiner, NpcFarmer, NpcWestern, NpcDanceMan, NpcDanceWoman, NpcAlienDefault, NpcAlienCommando, NpcAlienOgre, NpcAlienStarCom1, NpcAlienStarCom2, NpcAlienZombie, NpcAlienMummy, NpcAlienRenegade, NpcAlienDeputy, NpcAlienCowboy, NpcAlienBlacksmith, NpcAlienMechanic, NpcAlienTourist, NpcAlienZurgFan, NpcAlienDisco, NpcAlienStrawberry, Timer, Pictomatic, PadA, PadB, PadLeftStick, PadRightStick, NpcMuffin, NpcPete, NpcWheezy, NpcBoPeep, NpcPricklepants, NpcZurg, NpcHamm, NpcSlinky, NpcRex, NpcLotso, NpcBigBaby, NpcButtercup, NpcChunk, NpcSarge, NpcSparks, NpcStretch, NpcTrixie, NpcTwitch, NpcDollyWitch, VehicleMonster, VehicleEntry, VehicleSports, WorldZurg, WorldEnchanted, WorldWestern, VehicleZurg, VehicleMini, WorldHaunted, WorldCategory, PlaceFarm, PlaceSuburbs, PlaceStuntPark, PlaceSkatePark, PlaceTown, PlaceBandit, PlaceHaunted, PlaceEnchanted, PlaceSpaceport, PlaceQuarry, PlaceStagecoach, BuzzLaser, PadX, PadY, PadLB, PadRB, PadLT, PadRT, PadDpad, PadUp, PadDown, PadLeft, PadRight };
+enum IconIndex { Player, Woody, Jessie, Fly, Wings, Coins, Coin, PixarBalls, Weapons, Tools, Speed, Jump, Teleport, Position, Unlock, Lock, PlayerActions, Characters, Close, Info, GameLogo, Lightning, UfoGun, Wand, Camera, Pickaxe, Star, Bullseye, Zurg, Dragon, Shield, GameCursor, GamePointer, NpcTown, NpcAlien, NpcBandit, NpcRed, NpcGreen, NpcPurple, NpcCaptain, NpcRobot, NpcGargoyle, NpcFairy, Warning, NpcPioneer, NpcMiner, NpcFarmer, NpcWestern, NpcDanceMan, NpcDanceWoman, NpcAlienDefault, NpcAlienCommando, NpcAlienOgre, NpcAlienStarCom1, NpcAlienStarCom2, NpcAlienZombie, NpcAlienMummy, NpcAlienRenegade, NpcAlienDeputy, NpcAlienCowboy, NpcAlienBlacksmith, NpcAlienMechanic, NpcAlienTourist, NpcAlienZurgFan, NpcAlienDisco, NpcAlienStrawberry, Timer, Pictomatic, PadA, PadB, PadLeftStick, PadRightStick, NpcMuffin, NpcPete, NpcWheezy, NpcBoPeep, NpcPricklepants, NpcZurg, NpcHamm, NpcSlinky, NpcRex, NpcLotso, NpcBigBaby, NpcButtercup, NpcChunk, NpcSarge, NpcSparks, NpcStretch, NpcTrixie, NpcTwitch, NpcDollyWitch, VehicleMonster, VehicleEntry, VehicleSports, WorldZurg, WorldEnchanted, WorldWestern, VehicleZurg, VehicleMini, WorldHaunted, WorldCategory, PlaceFarm, PlaceSuburbs, PlaceStuntPark, PlaceSkatePark, PlaceTown, PlaceBandit, PlaceHaunted, PlaceEnchanted, PlaceSpaceport, PlaceQuarry, PlaceStagecoach, BuzzLaser, PadX, PadY, PadLB, PadRB, PadLT, PadRT, PadDpad, PadUp, PadDown, PadLeft, PadRight, LevelTown, LevelSpaceport, LevelGlen, LevelHaunted, LevelTrain, LevelBuzzGame, LevelBuzzInside, LevelAndys, LevelDaycare, LevelBonnie, LevelBonnieRocket, LevelPrison, LevelBakery, LevelJunkyard, SkeletonKey, LevelBasement };
 inline constexpr Icon kIcons[]={
  {"Player","player.rgba",128,128},
  {"Woody","woody.rgba",128,128},
@@ -893,6 +893,22 @@ inline constexpr Icon kIcons[]={
  {"PadDown","paddown.rgba",64,64},
  {"PadLeft","padleft.rgba",64,64},
  {"PadRight","padright.rgba",64,64},
+ {"LevelTown","leveltown.rgba",256,144},
+ {"LevelSpaceport","levelspaceport.rgba",256,144},
+ {"LevelGlen","levelglen.rgba",256,144},
+ {"LevelHaunted","levelhaunted.rgba",256,144},
+ {"LevelTrain","leveltrain.rgba",256,144},
+ {"LevelBuzzGame","levelbuzzgame.rgba",256,144},
+ {"LevelBuzzInside","levelbuzzinside.rgba",256,144},
+ {"LevelAndys","levelandys.rgba",256,144},
+ {"LevelDaycare","leveldaycare.rgba",256,144},
+ {"LevelBonnie","levelbonnie.rgba",256,144},
+ {"LevelBonnieRocket","levelbonnierocket.rgba",256,144},
+ {"LevelPrison","levelprison.rgba",256,144},
+ {"LevelBakery","levelbakery.rgba",256,144},
+ {"LevelJunkyard","leveljunkyard.rgba",256,144},
+ {"SkeletonKey","skeletonkey.rgba",64,64},
+ {"LevelBasement","levelbasement.rgba",256,144},
 };
 inline constexpr int kIconCount=sizeof(kIcons)/sizeof(kIcons[0]);
 inline const Glyph* FindGlyph(FontIndex font, std::uint32_t codepoint) { const Font& f=kFonts[font]; for(int i=0;i<f.glyphCount;++i)if(kGlyphs[f.firstGlyph+i].codepoint==codepoint)return &kGlyphs[f.firstGlyph+i]; return &kGlyphs[f.firstGlyph+31]; }

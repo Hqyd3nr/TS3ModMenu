@@ -30,6 +30,8 @@ Toy Box|Caja de juguetes|Coffre à jouets|Spielzeugkiste|Scatola dei giocattoli
 Story Mode|Modo Historia|Mode Histoire|Story-Modus|Modalità Storia
 No game|Sin partida|Aucune partie|Kein Spiel|Nessuna partita
 Toy Box only|Solo Caja de juguetes|Coffre à jouets seul|Nur Spielzeugkiste|Solo Scatola giocattoli
+Toy Box & Story Mode only|Solo Caja de juguetes y Modo Historia|Coffre à jouets et Mode Histoire seuls|Nur Spielzeugkiste und Story-Modus|Solo Scatola giocattoli e Modalità Storia
+???|???|???|???|???
 Movement, protection and flight controls.|Controles de movimiento, protección y vuelo.|Commandes de déplacement, protection et vol.|Steuerung für Bewegung, Schutz und Flug.|Comandi di movimento, protezione e volo.
 Movement & protection|Movimiento y protección|Déplacement et protection|Bewegung und Schutz|Movimento e protezione
 Super speed|Supervelocidad|Super vitesse|Supertempo|Super velocità
@@ -73,7 +75,7 @@ No return point saved|No hay punto de regreso|Aucun point mémorisé|Kein Rückk
 Remember position|Guardar posición|Mémoriser la position|Position merken|Memorizza posizione
 Teleport back|Volver al punto|Se téléporter au point|Zurückteleportieren|Torna al punto
 Return within this level. Separate maps aren't supported.|Vuelve dentro de este nivel. No se admiten mapas distintos.|Retour dans ce niveau uniquement, pas dans une autre carte.|Rückkehr nur in diesem Level, nicht zwischen getrennten Karten.|Ritorno solo in questo livello, non fra mappe separate.
-Spawn a carryable prop in front of your character.|Crea un objeto transportable delante del personaje.|Faites apparaître un objet transportable devant le personnage.|Ein tragbares Objekt vor der Figur erzeugen.|Genera un oggetto trasportabile davanti al personaggio.
+Spawn a prop or animal in front of your character.|Crea un objeto o un animal delante del personaje.|Faites apparaître un objet ou un animal devant le personnage.|Ein Objekt oder Tier vor der Figur erzeugen.|Genera un oggetto o un animale davanti al personaggio.
 Medium barrel|Barril mediano|Tonneau moyen|Mittleres Fass|Barile medio
 Large barrel|Barril grande|Grand tonneau|Großes Fass|Barile grande
 Wooden crate|Caja de madera|Caisse en bois|Holzkiste|Cassa di legno
@@ -82,6 +84,32 @@ Carrot|Zanahoria|Carotte|Karotte|Carota
 Corn|Maíz|Maïs|Mais|Mais
 Pumpkin|Calabaza|Citrouille|Kürbis|Zucca
 Tomato|Tomate|Tomate|Tomate|Pomodoro
+Chicken|Gallina|Poule|Huhn|Gallina
+Pink pig|Cerdo rosa|Cochon rose|Rosa Schwein|Maiale rosa
+Brown pig|Cerdo marrón|Cochon marron|Braunes Schwein|Maiale marrone
+Cow|Vaca|Vache|Kuh|Mucca
+Goat|Cabra|Chèvre|Ziege|Capra
+Cube bunny|Conejo cubo|Lapin cube|Würfelhase|Coniglio cubo
+Cube cat|Gato cubo|Chat cube|Würfelkatze|Gatto cubo
+Cube dino|Dino cubo|Dino cube|Würfeldino|Dino cubo
+Cube octopus|Pulpo cubo|Pieuvre cube|Würfelkrake|Polpo cubo
+Mr. Wobbles|Mr. Wobbles|Mr. Wobbles|Mr. Wobbles|Mr. Wobbles
+Plastic cow|Vaca de plástico|Vache en plastique|Plastikkuh|Mucca di plastica
+Plastic elephant|Elefante de plástico|Éléphant en plastique|Plastikelefant|Elefante di plastica
+Plastic giraffe|Jirafa de plástico|Girafe en plastique|Plastikgiraffe|Giraffa di plastica
+Plastic hippo|Hipopótamo de plástico|Hippopotame en plastique|Plastiknilpferd|Ippopotamo di plastica
+Plastic lion|León de plástico|Lion en plastique|Plastiklöwe|Leone di plastica
+Plastic owl|Búho de plástico|Hibou en plastique|Plastikeule|Gufo di plastica
+Jack-in-the-box|Caja sorpresa|Diable en boîte|Springteufel|Scatola a sorpresa
+Toy phone|Teléfono de juguete|Téléphone jouet|Spielzeugtelefon|Telefono giocattolo
+Red present|Regalo rojo|Cadeau rouge|Rotes Geschenk|Regalo rosso
+Polka-dot present|Regalo de lunares|Cadeau à pois|Gepunktetes Geschenk|Regalo a pois
+Striped present|Regalo de rayas|Cadeau à rayures|Gestreiftes Geschenk|Regalo a righe
+Zurg target|Diana de Zurg|Cible de Zurg|Zurg-Zielscheibe|Bersaglio di Zurg
+Asteroid|Asteroide|Astéroïde|Asteroid|Asteroide
+Large asteroid|Asteroide grande|Grand astéroïde|Großer Asteroid|Asteroide grande
+Gold rock|Roca con oro|Rocher d'or|Goldfelsen|Roccia d'oro
+Toy capsule|Cápsula de juguete|Capsule jouet|Spielzeugkapsel|Capsula giocattolo
 Spawn|Crear|Créer|Erzeugen|Genera
 Clear spawned objects|Eliminar objetos creados|Retirer les objets créés|Erzeugte Objekte entfernen|Rimuovi oggetti generati
 %u spawned objects|%u objetos creados|%u objets créés|%u erzeugte Objekte|%u oggetti generati
@@ -97,7 +125,7 @@ Camera|Cámara|Appareil photo|Kamera|Fotocamera
 Available|Disponible|Disponible|Verfügbar|Disponibile
 Not added|No añadido|Non ajouté|Nicht hinzugefügt|Non aggiunto
 Equip|Equipar|Équiper|Ausrüsten|Equipaggia
-Add & equip|Añadir y equipar|Ajouter et équiper|Hinzufügen|Aggiungi ed equipaggia
+Add & equip|Añadir|Ajouter|Hinzufügen|Aggiungi
 Added weapons stay unlocked when you save.|Las armas añadidas se conservan al guardar la partida.|Les armes ajoutées restent débloquées après sauvegarde.|Hinzugefügte Waffen bleiben nach dem Speichern freigeschaltet.|Le armi aggiunte restano sbloccate quando salvi.
 Choose a character, outfit or enemy variant.|Elige un personaje, atuendo o variante enemiga.|Choisissez un personnage, une tenue ou une variante ennemie.|Figur, Outfit oder Gegnervariante auswählen.|Scegli un personaggio, abito o variante nemica.
 Townsperson|Habitante|Habitant|Stadtbewohner|Abitante
@@ -148,6 +176,7 @@ Clear removes only NPCs spawned through this menu.|Solo elimina los personajes c
 Applying...|Aplicando...|Application...|Wird angewendet...|Applicazione...
 Load a game to use mods.|Carga una partida para usar mods.|Chargez une partie pour utiliser les mods.|Zum Verwenden der Mods ein Spiel laden.|Carica una partita per usare le mod.
 Ready. Changes apply to your current character.|Listo. Los cambios se aplican al personaje actual.|Prêt. Les changements concernent le personnage actuel.|Bereit. Änderungen gelten für die aktuelle Figur.|Pronto. Le modifiche si applicano al personaggio attuale.
+Ready. Only Debug works in the Shooting Gallery.|Listo. En la Galería de tiro solo funciona Depuración.|Prêt. Dans le Stand de tir, seul Débogage fonctionne.|Bereit. In der Schießbude funktioniert nur Debug.|Pronto. Nel Tiro a segno funziona solo Debug.
 On|Sí|Oui|An|Sì
 Off|No|Non|Aus|No
 Another action is finishing. Try again in a moment.|Otra acción está terminando. Inténtalo en un momento.|Une autre action se termine. Réessayez dans un instant.|Eine andere Aktion wird beendet. Gleich erneut versuchen.|Un'altra azione sta terminando. Riprova tra poco.
@@ -233,7 +262,8 @@ Game state changed; command stopped. Do not repeat a partial currency award.|Cam
 Award not fully confirmed. Adding is available again; no extra currency was granted.|Entrega no confirmada del todo. Puedes volver a añadir; no se dio saldo extra.|Ajout non confirmé entièrement. Ajout disponible à nouveau ; aucun supplément accordé.|Gutschrift nicht vollständig bestätigt. Erneutes Hinzufügen möglich; kein Extra gewährt.|Aggiunta non del tutto confermata. Puoi aggiungere ancora; nessuna valuta extra concessa.
 This command has already been handled.|Este comando ya se procesó.|Cette commande a déjà été traitée.|Dieser Befehl wurde bereits verarbeitet.|Questo comando è già stato elaborato.
 Return to gameplay before using this cheat.|Vuelve a la partida antes de usar este mod.|Revenez en jeu avant d'utiliser ce mod.|Vor diesem Mod zum Spiel zurückkehren.|Torna al gioco prima di usare questa mod.
-The active player or area changed. Choose the command again.|Cambió el jugador o la zona. Elige el comando de nuevo.|Joueur ou zone modifié. Sélectionnez à nouveau la commande.|Spieler oder Gebiet geändert. Befehl erneut auswählen.|Giocatore o area cambiati. Seleziona di nuovo il comando.
+The menu was closed before this could run, so it was skipped.|El menú se cerró antes de que esto pudiera hacerse, así que se omitió.|Le menu a été fermé avant que ceci puisse s'exécuter, donc c'est annulé.|Das Menü wurde geschlossen, bevor dies ausgeführt werden konnte, daher wurde es übersprungen.|Il menu è stato chiuso prima che questo potesse essere eseguito, quindi è stato saltato.
+You changed area or character before this could run. Choose it again.|Cambiaste de zona o de personaje antes de que esto pudiera hacerse. Elígelo de nuevo.|Vous avez changé de zone ou de personnage avant que ceci puisse s'exécuter. Choisissez-le à nouveau.|Du hast Bereich oder Figur gewechselt, bevor dies ausgeführt werden konnte. Wähle es erneut.|Hai cambiato zona o personaggio prima che questo potesse essere eseguito. Sceglilo di nuovo.
 Play as Zurg|Jugar como Zurg|Jouer en Zurg|Als Zurg spielen|Gioca come Zurg
 Transform|Transformarse|Se transformer|Verwandeln|Trasformati
 Transform back|Volver al personaje|Reprendre le personnage|Zurückverwandeln|Torna al personaggio
@@ -305,12 +335,11 @@ Drive|Conducir|Conduire|Fahren|Guida
 Ride|Montar|Monter|Reiten|Cavalca
 Use an open area with room to drive or ride.|Usa una zona abierta con espacio para moverte.|Choisissez un espace ouvert pour conduire ou monter.|Nutze einen offenen Bereich mit genug Platz.|Scegli un'area aperta con spazio per muoverti.
 Choose one of Toy Box's original sky themes.|Elige un cielo original de Toy Box.|Choisissez un ciel original du Coffre à jouets.|Wähle ein originales Himmelsthema der Spielzeugkiste.|Scegli un cielo originale della Scatola dei giocattoli.
-Western|Oeste|Far West|Western|West
 Sid's Haunted House|Casa encantada de Sid|Maison hantée de Sid|Sids Spukhaus|Casa infestata di Sid
 Enchanted Glen|Valle encantado|Vallon enchanté|Verzauberter Hain|Valle incantata
 Zurg's Spaceport|Puerto espacial de Zurg|Base spatiale de Zurg|Zurgs Raumhafen|Spazioporto di Zurg
 Apply|Aplicar|Appliquer|Anwenden|Applica
-Western restores the default Toy Box sky.|Oeste restaura el cielo original de Toy Box.|Far West rétablit le ciel par défaut du Coffre à jouets.|Western stellt den Standardhimmel der Spielzeugkiste wieder her.|West ripristina il cielo predefinito della Scatola dei giocattoli.
+Western Town restores the default Toy Box sky.|Pueblo del Oeste restaura el cielo original de Toy Box.|Ville du Far West rétablit le ciel par défaut du Coffre à jouets.|Westernstadt stellt den Standardhimmel der Spielzeugkiste wieder her.|Città del West ripristina il cielo predefinito della Scatola dei giocattoli.
 Sky themes are available in the main Toy Box world.|Los cielos están disponibles en el mundo principal de Toy Box.|Les ciels sont disponibles dans le monde principal du Coffre à jouets.|Himmelsthemen sind in der Hauptwelt der Spielzeugkiste verfügbar.|I cieli sono disponibili nel mondo principale della Scatola dei giocattoli.
 Keep up to six return points for this session.|Guarda hasta seis puntos de regreso para esta sesión.|Gardez jusqu'à six points de retour pour cette session.|Speichere bis zu sechs Rückkehrpunkte für diese Sitzung.|Conserva fino a sei punti di ritorno per questa sessione.
 Saved in another world|Guardado en otro mundo|Enregistré dans un autre monde|In einer anderen Welt gespeichert|Salvato in un altro mondo
@@ -384,7 +413,8 @@ No vehicles / mounts to clear in this area.|No hay vehículos / monturas que lim
 
 Applied|Aplicado|Appliqué|Angewendet|Applicato
 Sky theme applied.|Cielo aplicado.|Ciel appliqué.|Himmel angewendet.|Cielo applicato.
-Jump to a Toy Box place, or keep up to six return points.|Viaja a un lugar de Toy Box o guarda hasta seis puntos de regreso.|Allez à un lieu du Coffre à jouets ou gardez jusqu'à six points de retour.|Reise zu einem Ort der Spielzeugkiste oder speichere bis zu sechs Rückkehrpunkte.|Vai in un luogo della Scatola dei giocattoli o salva fino a sei punti di ritorno.
+Jump to a Toy Box place or world, or keep up to six return points.|Viaja a un lugar o mundo de Toy Box, o guarda hasta seis puntos de regreso.|Allez à un lieu ou un monde du Coffre à jouets, ou gardez jusqu'à six points de retour.|Reise zu einem Ort oder einer Welt der Spielzeugkiste oder speichere bis zu sechs Rückkehrpunkte.|Vai in un luogo o mondo della Scatola dei giocattoli, o salva fino a sei punti di ritorno.
+Jump to a story level, or keep up to six return points.|Viaja a un nivel de la historia o guarda hasta seis puntos de regreso.|Allez à un niveau de l'histoire ou gardez jusqu'à six points de retour.|Reise zu einem Story-Level oder speichere bis zu sechs Rückkehrpunkte.|Vai a un livello della storia o salva fino a sei punti di ritorno.
 Places|Lugares|Lieux|Orte|Luoghi
 Go|Ir|Aller|Los|Vai
 Farm|Granja|Ferme|Bauernhof|Fattoria
@@ -426,6 +456,7 @@ Toys|Juguetes|Jouets|Spielzeug|Giocattoli
 Treasure|Tesoro|Trésor|Schatz|Tesoro
 Space|Espacio|Espace|Weltraum|Spazio
 Food|Comida|Nourriture|Essen|Cibo
+Animals|Animales|Animaux|Tiere|Animali
 Click to search objects|Haz clic para buscar objetos|Cliquez pour chercher des objets|Klicke, um Objekte zu suchen|Fai clic per cercare oggetti
 No objects match your search.|Ningún objeto coincide con tu búsqueda.|Aucun objet ne correspond à votre recherche.|Keine Objekte passen zu deiner Suche.|Nessun oggetto corrisponde alla ricerca.
 Robot, Fairy and Gargoyle portraits, cut out from game scenes.|Retratos del robot, el hada y la gárgola, recortados de escenas del juego.|Portraits du robot, de la fée et de la gargouille, détourés de scènes du jeu.|Porträts von Roboter, Fee und Wasserspeier, aus Spielszenen ausgeschnitten.|Ritratti del robot, della fata e del gargoyle, ritagliati da scene del gioco.
@@ -492,3 +523,71 @@ D-pad Right|Cruceta derecha|Croix droite|Steuerkreuz rechts|Croce destra
 This button can't be used.|Este botón no se puede usar.|Ce bouton est indisponible.|Diese Taste geht nicht.|Pulsante non utilizzabile.
 Zurg is only available in the main Toy Box world and Story Mode.|Zurg solo está disponible en el mundo principal de la Caja de juguetes y en el Modo Historia.|Zurg n'est disponible que dans le monde principal du Coffre à jouets et en Mode Histoire.|Zurg ist nur in der Hauptwelt der Spielzeugkiste und im Story-Modus verfügbar.|Zurg è disponibile solo nel mondo principale della Scatola dei giocattoli e in Modalità Storia.
 Not available while driving.|No disponible mientras conduces.|Indisponible pendant la conduite.|Beim Fahren nicht verfügbar.|Non disponibile durante la guida.
+Flight key|Tecla de vuelo|Touche de vol|Flugtaste|Tasto volo
+God mode key|Tecla de modo dios|Touche d'invincibilité|Taste für Unverwundbarkeit|Tasto invincibilità
+Not set|Sin asignar|Non définie|Nicht belegt|Non impostato
+This key is already used.|Esta tecla ya está en uso.|Cette touche est déjà utilisée.|Diese Taste ist schon belegt.|Questo tasto è già in uso.
+Esc cancels, Backspace clears.|Esc cancela, Retroceso borra.|Échap annule, Retour efface.|Esc bricht ab, Rücktaste löscht.|Esc annulla, Backspace cancella.
+Worlds|Mundos|Mondes|Welten|Mondi
+Western Town|Pueblo del Oeste|Ville du Far West|Westernstadt|Città del West
+Visit the other Toy Box worlds. Your game is saved first, just like when you go there yourself.|Visita los otros mundos de Toy Box. Tu partida se guarda antes, igual que cuando vas tú mismo.|Visitez les autres mondes du Coffre à jouets. Votre partie est sauvegardée d'abord, comme quand vous y allez vous-même.|Besuche die anderen Welten der Spielzeugkiste. Dein Spiel wird vorher gespeichert, genau wie wenn du selbst hingehst.|Visita gli altri mondi della Scatola dei giocattoli. La partita viene salvata prima, proprio come quando ci vai da solo.
+Toy Box worlds are available in Toy Box.|Los mundos de Toy Box están disponibles en Toy Box.|Les mondes du Coffre à jouets sont disponibles dans le Coffre à jouets.|Welten der Spielzeugkiste sind in der Spielzeugkiste verfügbar.|I mondi della Scatola dei giocattoli sono disponibili nella Scatola dei giocattoli.
+Saving, then loading the world...|Guardando y cargando el mundo...|Sauvegarde, puis chargement du monde...|Speichern, dann wird die Welt geladen...|Salvataggio, poi caricamento del mondo...
+You are already in this world.|Ya estás en este mundo.|Vous êtes déjà dans ce monde.|Du bist schon in dieser Welt.|Sei già in questo mondo.
+Transform back before travelling.|Vuelve a la normalidad antes de viajar.|Reprenez votre forme avant de voyager.|Verwandle dich vor der Reise zurück.|Torna normale prima di viaggiare.
+World travel is unavailable for this game build.|El viaje entre mundos no está disponible en esta versión.|Voyage entre mondes indisponible pour cette version.|Weltenreise für diese Version nicht verfügbar.|Viaggio tra mondi non disponibile in questa versione.
+Train Rescue|Rescate en el tren|Sauvetage du train|Zugrettung|Salvataggio sul treno
+Buzz Video Game|Videojuego de Buzz|Jeu vidéo de Buzz|Buzz-Videospiel|Videogioco di Buzz
+Andy's House|Casa de Andy|Maison d'Andy|Andys Haus|Casa di Andy
+Sunnyside Daycare|Guardería Sunnyside|Garderie de Sunnyside|Sunnyside Kindergarten|Asilo Sunnyside
+Bonnie's House|Casa de Bonnie|Maison de Bonnie|Bonnies Haus|Casa di Bonnie
+Prison Break|Fuga de la cárcel|L'évasion|Gefängnisausbruch|Fuga dal carcere
+Haunted Bakery|Pastelería embrujada|Pâtisserie hantée|Verfluchte Bäckerei|Pasticceria infestata
+Junkyard|Chatarrería|Décharge|Schrottplatz|Discarica
+Part 1|Parte 1|Partie 1|Teil 1|Parte 1
+Part 2|Parte 2|Partie 2|Teil 2|Parte 2
+Worlds are available in Toy Box and Story Mode.|Los mundos están disponibles en la Caja de juguetes y en el Modo Historia.|Les mondes sont disponibles dans le Coffre à jouets et en Mode Histoire.|Welten sind in der Spielzeugkiste und im Story-Modus verfügbar.|I mondi sono disponibili nella Scatola dei giocattoli e nella Modalità Storia.
+Go to any story level, or straight to one of its parts. Nothing is saved before you go.|Ve a cualquier nivel de la historia, o directamente a una de sus partes. No se guarda nada antes de ir.|Allez à n'importe quel niveau de l'histoire, ou directement à l'une de ses parties. Rien n'est sauvegardé avant de partir.|Geh zu einem beliebigen Story-Level oder direkt zu einem seiner Teile. Vorher wird nichts gespeichert.|Vai a qualsiasi livello della storia, o direttamente a una delle sue parti. Prima non viene salvato nulla.
+Story levels are available in Story Mode.|Los niveles de la historia están disponibles en el Modo Historia.|Les niveaux de l'histoire sont disponibles en Mode Histoire.|Story-Levels sind im Story-Modus verfügbar.|I livelli della storia sono disponibili nella Modalità Storia.
+Loading the level...|Cargando el nivel...|Chargement du niveau...|Level wird geladen...|Caricamento del livello...
+Debug|Depuración|Débogage|Debug|Debug
+Only Debug works in the Shooting Gallery.|En la Galería de tiro solo funciona Depuración.|Dans le Stand de tir, seul Débogage fonctionne.|In der Schießbude funktioniert nur Debug.|Nel Tiro a segno funziona solo Debug.
+Zurg isn't available in hidden worlds.|Zurg no está disponible en los mundos ocultos.|Zurg n'est pas disponible dans les mondes cachés.|Zurg ist in versteckten Welten nicht verfügbar.|Zurg non è disponibile nei mondi nascosti.
+Levels and maps that are in the game but never used. Some were never finished.|Niveles y mapas que están en el juego pero nunca se usan. Algunos nunca se terminaron.|Des niveaux et des cartes présents dans le jeu mais jamais utilisés. Certains n'ont jamais été finis.|Level und Karten, die im Spiel sind, aber nie benutzt werden. Manche wurden nie fertig.|Livelli e mappe presenti nel gioco ma mai usati. Alcuni non sono mai stati finiti.
+Trendy town|Pueblo moderno|Village tendance|Trendige Stadt|Città alla moda
+Test playground|Zona de pruebas|Terrain de test|Test-Spielplatz|Area di prova
+Model viewer|Visor de modelos|Visionneuse de modèles|Modellbetrachter|Visualizzatore di modelli
+Empty test map|Mapa de prueba vacío|Carte de test vide|Leere Testkarte|Mappa di prova vuota
+ADVANCED|AVANZADO|AVANCÉ|ERWEITERT|AVANZATE
+Debug category|Categoría de depuración|Catégorie Débogage|Debug-Kategorie|Categoria Debug
+Adds a Debug category with levels and maps that are in the game but never used.|Añade una categoría de depuración con niveles y mapas que están en el juego pero nunca se usan.|Ajoute une catégorie Débogage avec des niveaux et des cartes présents dans le jeu mais jamais utilisés.|Fügt eine Debug-Kategorie mit Leveln und Karten hinzu, die im Spiel sind, aber nie benutzt werden.|Aggiunge una categoria Debug con livelli e mappe presenti nel gioco ma mai usati.
+Wii|Wii|Wii|Wii|Wii
+PS3|PS3|PS3|PS3|PS3
+Developer|Desarrollo|Développeur|Entwickler|Sviluppo
+Story|Historia|Histoire|Story|Storia
+Sets|Decorados|Décors|Kulissen|Set
+Trendy town, no AI|Pueblo moderno sin IA|Village tendance sans IA|Trendige Stadt ohne KI|Città alla moda senza IA
+Trendy town, no buildings|Pueblo moderno sin edificios|Village tendance sans bâtiments|Trendige Stadt ohne Gebäude|Città alla moda senza edifici
+Story mode hub|Centro del Modo Historia|Hub du Mode Histoire|Story-Modus-Zentrale|Hub della Modalità Storia
+Story game board|Tablero del Modo Historia|Plateau du Mode Histoire|Story-Spielbrett|Tabellone della Modalità Storia
+Enchanted Glen outside|Valle encantado, exterior|Vallon enchanté, extérieur|Verzauberter Hain, außen|Valle incantata, esterno
+Haunted House outside|Casa encantada, exterior|Maison hantée, extérieur|Spukhaus, außen|Casa infestata, esterno
+Space Port outside|Puerto espacial, exterior|Base spatiale, extérieur|Raumhafen, außen|Spazioporto, esterno
+Andy's room set|Decorado: cuarto de Andy|Décor : chambre d'Andy|Kulisse: Andys Zimmer|Set: camera di Andy
+Andy's hallway set|Decorado: pasillo de Andy|Décor : couloir d'Andy|Kulisse: Andys Flur|Set: corridoio di Andy
+Buzz's planet set|Decorado: planeta de Buzz|Décor : planète de Buzz|Kulisse: Buzz' Planet|Set: pianeta di Buzz
+Woody and Bullseye's train|Tren de Woody y Perdigón|Train de Woody et Pile-Poil|Zug von Woody und Bully|Treno di Woody e Bullseye
+Bonnie's house set|Decorado: casa de Bonnie|Décor : maison de Bonnie|Kulisse: Bonnies Haus|Set: casa di Bonnie
+Bonnie's house set 2|Decorado: casa de Bonnie 2|Décor : maison de Bonnie 2|Kulisse: Bonnies Haus 2|Set: casa di Bonnie 2
+Peter's test map|Mapa de prueba de Peter|Carte de test de Peter|Peters Testkarte|Mappa di prova di Peter
+Teeny Racer ring test|Prueba de aros del Minicoche|Test d'anneaux Mini-voiture|Mini-Auto-Ringtest|Prova anelli Mini auto
+This world needs game code that differs in this build.|Este mundo necesita código del juego que es distinto en esta versión.|Ce monde a besoin de code du jeu qui diffère dans cette version.|Diese Welt braucht Spielcode, der in dieser Version anders ist.|Questo mondo richiede codice del gioco diverso in questa versione.
+Stunt Park world|Mundo de la Pista de acrobacias|Monde du Stunt park|Stunt-Park-Welt|Mondo del Parco delle acrobazie
+Skate Park world|Mundo del Skate park|Monde du Skate park|Skate-Park-Welt|Mondo dello Skate park
+Train Rescue train|Tren de Rescate en el tren|Train du Sauvetage du train|Zug aus Zugrettung|Treno di Salvataggio sul treno
+Andy's Basement|Sótano de Andy|Sous-sol d'Andy|Andys Keller|Seminterrato di Andy
+Buzz flight|Vuelo de Buzz|Vol de Buzz|Buzz' Flug|Volo di Buzz
+Shooting Gallery|Galería de tiro|Stand de tir|Schießbude|Tiro a segno
+Nothing is saved first. To leave a hidden world, quit to the main menu from the pause menu.|No se guarda nada antes. Para salir de un mundo oculto, vuelve al menú principal desde el menú de pausa.|Rien n'est sauvegardé avant. Pour quitter un monde caché, revenez au menu principal depuis le menu pause.|Vorher wird nichts gespeichert. Um eine versteckte Welt zu verlassen, kehre über das Pausemenü zum Hauptmenü zurück.|Prima non viene salvato nulla. Per uscire da un mondo nascosto, torna al menu principale dal menu di pausa.
+Debug items are available during gameplay.|Los elementos de depuración están disponibles durante la partida.|Les éléments de débogage sont disponibles en jeu.|Debug-Einträge sind während des Spielens verfügbar.|Gli elementi di debug sono disponibili durante il gioco.
+Support the mod|Apoya el mod|Soutenir le mod|Unterstütze den Mod|Sostieni la mod

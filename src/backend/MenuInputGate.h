@@ -91,6 +91,15 @@ static bool Patch(void** slot,void* replacement,void*& original){
  if(*slot==replacement)return true;DWORD old;if(!VirtualProtect(slot,sizeof(void*),PAGE_READWRITE,&old))return false;
  original=InterlockedExchangePointer((void* volatile*)slot,replacement);DWORD ignored;VirtualProtect(slot,sizeof(void*),old,&ignored);return true;
 }
+// Shooting Gallery (ModShootingGallery.h): while set, a controller fire button is shown to the game as the
+// left mouse button, so the game's own click code fires at the reticle. galleryReported is the button state
+// last added to the buffered mouse data, so each press and release is sent once.
+static volatile LONG galleryClick;
+static LONG galleryReported;
+// While set (Shooting Gallery outside play: start screen, results), the left mouse button is hidden from the
+// game: the PC gallery maps a left click to Calibrate, which has nothing to calibrate on PC and leaves, and a
+// click there also fires a ball. Presses are dropped and releases kept, so the button can't stick down.
+static volatile LONG galleryBlockClick;
 typedef HRESULT(WINAPI* StateFn)(void*,DWORD,void*);
 typedef HRESULT(WINAPI* DataFn)(void*,DWORD,void*,DWORD*,DWORD);
 typedef HRESULT(WINAPI* DeviceFn)(void*,const GUID&,void**,void*);
@@ -126,12 +135,15 @@ static HRESULT WINAPI DeviceState(void* self,DWORD count,void* data){
  if(SUCCEEDED(result)&&data&&count<=4096){
   if(blocked||((count==16||count==20)&&ConsoleHoldsMouse()))Neutral(self,count,data);
   else if(count==256){for(unsigned scan=0;scan<256;++scan){unsigned code=(scan&0x7f)|((scan&0x80)?0xe000:0);{int vk=MapVirtualKeyA(code,MAPVK_VSC_TO_VK_EX);if(Suppressed(vk)||FlightKey(vk))((BYTE*)data)[scan]=0;}}}
-  else if(count==16||count==20){const int keys[]={VK_LBUTTON,VK_RBUTTON,VK_MBUTTON,VK_XBUTTON1,VK_XBUTTON2};for(unsigned i=0;i<count-12&&i<5;++i)if(Suppressed(keys[i]))((BYTE*)data)[12+i]=0;}
+  else if(count==16||count==20){const int keys[]={VK_LBUTTON,VK_RBUTTON,VK_MBUTTON,VK_XBUTTON1,VK_XBUTTON2};for(unsigned i=0;i<count-12&&i<5;++i)if(Suppressed(keys[i]))((BYTE*)data)[12+i]=0;
+   if(galleryClick)((BYTE*)data)[12]|=0x80;
+   if(galleryBlockClick)((BYTE*)data)[12]=0;}
  }
  return result;
 }
 static HRESULT WINAPI DeviceData(void* self,DWORD objectSize,void* data,DWORD* count,DWORD flags){
  DataFn fn=(DataFn)Original(self,devices,16,1);if(!fn)return E_FAIL;
+ const DWORD capacity=count?*count:0;   // room the caller gave; the read replaces it with the events returned
  HRESULT result=fn(self,objectSize,data,count,flags);
  HoldCtrlBackspace();
  const DWORD format=Format(self);
@@ -146,8 +158,17 @@ static HRESULT WINAPI DeviceData(void* self,DWORD objectSize,void* data,DWORD* c
   for(DWORD i=0;i<*count;++i){BYTE* event=events+i*objectSize;
    if(bytes==256&&*(DWORD*)event==0x0e&&(*(DWORD*)(event+4)&0x80)&&(GetAsyncKeyState(VK_CONTROL)&0x8000)){releaseButton[VK_BACK]=true;continue;}
    if((*(DWORD*)(event+4)&0x80)&&(Suppressed(EventKey(bytes,*(DWORD*)event))||(bytes==256&&FlightKey(EventKey(bytes,*(DWORD*)event)))))continue;
+   if((bytes==16||bytes==20)&&galleryBlockClick&&*(DWORD*)event==12&&(*(DWORD*)(event+4)&0x80))continue;
    if(kept!=i)for(DWORD b=0;b<objectSize;++b)events[kept*objectSize+b]=event[b];++kept;
-  }*count=kept;
+  }
+  // Shooting Gallery: one left-button press or release (DIMOFS_BUTTON0) when the controller fire state changes.
+  const LONG click=galleryClick;
+  if((bytes==16||bytes==20)&&click!=galleryReported&&kept<capacity&&!(flags&1)){
+   volatile BYTE* clear=events+kept*objectSize;for(DWORD b=0;b<objectSize;++b)clear[b]=0;   // volatile: no memset (no C runtime)
+   BYTE* event=events+kept*objectSize;
+   *(DWORD*)event=12;*(DWORD*)(event+4)=click?0x80:0;*(DWORD*)(event+8)=GetTickCount();++kept;galleryReported=click;
+  }
+  *count=kept;
  }
  return result;
 }
