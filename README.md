@@ -14,12 +14,13 @@ Early builds are posted to [Releases](../../releases) as pre-releases before the
 
 - **Player** — Flight/noclip, adjustable flight speed, God mode, Walk speed and Jump height sliders, and Freeze timers for races and timed challenges. Transform into Zurg and back with Play as Zurg, switch between Woody, Buzz and Jessie in Toy Box, and turn on Buzz's laser.
 - **Currency** — Add coins or Pixar Balls in Toy Box, then collect them and save normally to keep them.
-- **Teleport** — Travel to Toy Box places: Town, Farm, Suburbs, Bandit Hideout, Sid's Haunted House, Enchanted Glen, Zurg's Spaceport, Stunt Park, Skate Park, Quarry and Stagecoach. Save up to six of your own points and return to them.
-- **Objects** — Spawn every carriable object from the game, with categories and search.
+- **Teleport** — Travel to Toy Box places: Town, Farm, Suburbs, Bandit Hideout, Sid's Haunted House, Enchanted Glen, Zurg's Spaceport, Stunt Park, Skate Park, Quarry and Stagecoach. Go inside Zurg's Spaceport, the Enchanted Glen or Sid's Haunted House from anywhere in Toy Box, or travel between the story levels in Story Mode. Save up to six of your own points and return to them.
+- **Objects** — Spawn every carriable object from the game, and animals that wander around, with categories and search.
 - **Weapons** — Add and equip supported Toy Box weapons and tools without meeting their unlock requirements.
 - **NPCs** — Spawn townspeople, aliens, fairies, bandits, gargoyles, Zurg robots, muffins and named characters from the game. Choose available outfits and enemy variants, or use random outfits.
 - **Vehicles** — Summon the Sports Car, Teeny Racer, Bullseye, Zurg's Car and the Dragon, each with different styles.
-- **World** — Change the sky to Western, Sid's Haunted House, Enchanted Glen or Zurg's Spaceport.
+- **World** — Change the sky to Western Town, Sid's Haunted House, Enchanted Glen or Zurg's Spaceport.
+- **Debug** — Turn it on in Settings > Advanced to visit levels and maps that are in the game but never used, like the Wii version's Andy's Basement, the PS3 Shooting Gallery, an unused Stunt Park and developer test maps.
 
 ## Screenshot
 
