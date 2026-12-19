@@ -22,6 +22,7 @@ static DWORD lastActionTime;
 static void (*describe)(char* out,int size);   // set by the menu backend: active features for crash reports
 static volatile LONG menuAttached,menuOpened,menuOpen;
 static volatile LONG crashing;
+static volatile LONG closingTick;        // GetTickCount when the game window was asked to close; 0 while playing
 
 // Repeated identical messages are counted instead of written again.
 static unsigned repeatLevel;static char repeatText[232];static unsigned repeatCount;static DWORD repeatTick;
@@ -37,7 +38,7 @@ static void Append(unsigned level,const char* text){
 }
 static void FlushRepeat(){
  if(repeatCount<2)return;
- char text[96];wsprintfA(text,"(previous message repeated %u times)",repeatCount-1);Append(repeatLevel,text);repeatCount=0;
+ char text[96];wsprintfA(text,"(previous message repeated %u time%s)",repeatCount-1,repeatCount==2?"":"s");Append(repeatLevel,text);repeatCount=0;
 }
 // Thread safe; text is copied. Long text is cut to 231 characters.
 static void Write(unsigned level,const char* text){
@@ -64,6 +65,12 @@ static unsigned Read(unsigned first,Line* out,unsigned max){
  ReleaseSRWLockShared(&lock);return n;
 }
 static void Action(const char* text){lstrcpynA(lastAction,text,sizeof(lastAction));lastActionTime=GetTickCount();}
+// The menu DLL saw the game window being closed (Alt+F4, the X button, Windows shutting down).
+// The game sometimes faults while it tears itself down; Crashed() reports that as closing with an error.
+static void GameClosing(){
+ if(InterlockedExchange(&closingTick,LONG(GetTickCount()|1)))return;   // |1: never 0, which means "playing"
+ Write(Info,"[Game] The game window was closed; the game is quitting");
+}
 
 // ---------- files ----------
 static bool GameFolder(WCHAR* out){
@@ -170,12 +177,18 @@ static LONG WINAPI Crashed(EXCEPTION_POINTERS* info){
  __try{
   WCHAR dir[MAX_PATH];if(GameFolder(dir)){
   lstrcatW(dir,L"Mod Menu");CreateDirectoryW(dir,0);lstrcatW(dir,L"\\CrashDumps\\");CreateDirectoryW(dir,0);
-  Prune(dir,L"Crash-*.txt",4);Prune(dir,L"Crash-*.dmp",4);   // with this one: 5 crashes
-  WCHAR stamp[32];Stamp(stamp);WCHAR txt[MAX_PATH],dmp[MAX_PATH];wsprintfW(txt,L"%sCrash-%s.txt",dir,stamp);wsprintfW(dmp,L"%sCrash-%s.dmp",dir,stamp);
+  // Within a minute of the window being closed, the game was quitting: not a crash during play.
+  // (A game that ignores the close request and keeps running goes back to normal crash reports.)
+  DWORD closedFor=closingTick?GetTickCount()-(DWORD)closingTick:0;bool closing=closingTick&&closedFor<60000;
+  const WCHAR* kind=closing?L"ClosedWithError":L"Crash";WCHAR pattern[32];
+  wsprintfW(pattern,L"%s-*.txt",kind);Prune(dir,pattern,4);wsprintfW(pattern,L"%s-*.dmp",kind);Prune(dir,pattern,4);   // with this one: 5 of each
+  WCHAR stamp[32];Stamp(stamp);WCHAR txt[MAX_PATH],dmp[MAX_PATH];wsprintfW(txt,L"%s%s-%s.txt",dir,kind,stamp);wsprintfW(dmp,L"%s%s-%s.dmp",dir,kind,stamp);
   report=CreateFileW(txt,GENERIC_WRITE,FILE_SHARE_READ,0,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,0);
   EXCEPTION_RECORD* r=info->ExceptionRecord;CONTEXT* c=info->ContextRecord;SYSTEMTIME t;GetLocalTime(&t);char where[300],game[128];
   GameVersion(game);
-  Putf("Toy Story 3 Mod Menu crash report\r\n\r\nMod Menu version: %s\r\nGame version: %s\r\nCrash time: %04u-%02u-%02u %02u:%02u:%02u (local)\r\n\r\n",TS3_MENU_VERSION,game,t.wYear,t.wMonth,t.wDay,t.wHour,t.wMinute,t.wSecond);
+  if(closing)Putf("Toy Story 3 Mod Menu report: the game closed with an error\r\n\r\nThis happened while the game was quitting, %u s after its window was closed (for example with Alt+F4).\r\n\r\n",closedFor/1000);
+  else Put("Toy Story 3 Mod Menu crash report\r\n\r\n");
+  Putf("Mod Menu version: %s\r\nGame version: %s\r\n%s time: %04u-%02u-%02u %02u:%02u:%02u (local)\r\n\r\n",TS3_MENU_VERSION,game,closing?"Error":"Crash",t.wYear,t.wMonth,t.wDay,t.wHour,t.wMinute,t.wSecond);
   Where((ULONG_PTR)r->ExceptionAddress,where);char fault[300];lstrcpyA(fault,where);
   Putf("Exception: %s (0x%08X), flags 0x%X\r\nFaulting address: %s\r\n",ExceptionName(r->ExceptionCode),r->ExceptionCode,r->ExceptionFlags,where);
   if(r->ExceptionCode==EXCEPTION_ACCESS_VIOLATION&&r->NumberParameters>=2)
@@ -190,9 +203,10 @@ static LONG WINAPI Crashed(EXCEPTION_POINTERS* info){
    void* data=0;DWORD64 frame=0;RtlVirtualUnwind(UNW_FLAG_NHANDLER,image,walk.Rip,f,&walk,&data,&frame,0);
   }
   Put("\r\nMod Menu status:\r\n");
-  Putf("  Menu DLL connected: %s\r\n  Menu opened this session: %s\r\n  Menu open at crash: %s\r\n",menuAttached?"yes":"no",menuOpened?"yes":"no",menuOpen?"yes":"no");
+  const char* event=closing?"the error":"the crash";
+  Putf("  Menu DLL connected: %s\r\n  Menu opened this session: %s\r\n  Menu open at %s: %s\r\n",menuAttached?"yes":"no",menuOpened?"yes":"no",closing?"error":"crash",menuOpen?"yes":"no");
   Putf("  Last menu action: %s",lastAction);
-  if(lastActionTime)Putf(" (%u s before the crash)",(GetTickCount()-lastActionTime)/1000);
+  if(lastActionTime)Putf(" (%u s before %s)",(GetTickCount()-lastActionTime)/1000,event);
   Put("\r\n  Active features: ");
   char features[512];lstrcpyA(features,"(unavailable)");   // no initializer: that would need memset (no C runtime)
   if(describe){__try{describe(features,sizeof(features));}__except(EXCEPTION_EXECUTE_HANDLER){}}
@@ -205,8 +219,10 @@ static LONG WINAPI Crashed(EXCEPTION_POINTERS* info){
   HANDLE worker=CreateThread(0,0,WriteDump,&job,0,0);if(worker){WaitForSingleObject(worker,20000);CloseHandle(worker);}
   Putf("\r\nCrash dump: %s\r\n",job.ok?"written":"could not be written");
   if(report!=INVALID_HANDLE_VALUE)CloseHandle(report);report=INVALID_HANDLE_VALUE;
-  char fatal[200];wsprintfA(fatal,"[Crash] Game crashed: %s at %s. A crash report was saved in Mod Menu\\CrashDumps.",ExceptionName(r->ExceptionCode),fault);
-  Append(Fatal,fatal);FlushFiles();
+  char fatal[480];   // room for a long module name in the fault address
+  if(closing){wsprintfA(fatal,"[Game] The game closed with an error while quitting: %s at %s. A report was saved in Mod Menu\\CrashDumps.",ExceptionName(r->ExceptionCode),fault);Append(Warning,fatal);}
+  else{wsprintfA(fatal,"[Crash] Game crashed: %s at %s. A crash report was saved in Mod Menu\\CrashDumps.",ExceptionName(r->ExceptionCode),fault);Append(Fatal,fatal);}
+  FlushFiles();
   }
  }__except(EXCEPTION_EXECUTE_HANDLER){}
  return chained?chained(info):EXCEPTION_CONTINUE_SEARCH;

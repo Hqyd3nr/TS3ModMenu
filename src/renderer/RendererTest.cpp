@@ -168,30 +168,30 @@ extern "C" void TestEntry(){
   testPlaces=false;Draw();Draw();
   move("place-10",2,"remember-0","Skate Park Down did not select Slot 1 without worlds");
   // Story Mode lists the story levels instead, with no Toy Box places (in Buzz's video game, part 1, which has no Go).
-  // Train Rescue has the first row to itself; Andy's House and Andy's Basement share the next.
-  testPlaces=false;testToyBox=false;testStoryWorld=9;Draw();Draw();
+  // Two to a row, so each level's two parts share a row.
+  testPlaces=false;testToyBox=false;testStoryWorld=8;Draw();Draw();
   Require(!NativeUI::TestNavContains("place-0")&&!NativeUI::TestNavContains("place-10"),"Story Mode still shows the Toy Box places");
-  move("world-4",2,"world-5","Story: Train Rescue Down did not select Andy's House");
-  move("world-6",2,"world-8","Story: Andy's Basement Down did not select Bonnie part 2");
-  move("world-7",2,"world-11","Story: Bonnie part 1 Down did not skip Buzz part 1 to Sunnyside Daycare");
-  move("world-8",2,"world-10","Story: Bonnie part 2 Down did not select Buzz part 2");
-  move("world-13",2,"remember-0","Story: Haunted Bakery Down did not select Slot 1");
-  move("world-14",2,"remember-1","Story: Junkyard Down did not select Slot 2");
-  move("remember-1",1,"world-14","Story: Slot 2 Up did not select Junkyard");
-  Require(!NativeUI::TestNavContains("world-0")&&!NativeUI::TestNavContains("world-9"),"Story listed a Toy Box world or the current level");
+  move("world-4",2,"world-6","Story: Train Rescue Down did not select Bonnie part 1");
+  move("world-5",2,"world-7","Story: Andy's House Down did not select Bonnie part 2");
+  move("world-6",2,"world-10","Story: Bonnie part 1 Down did not skip Buzz part 1 to Sunnyside Daycare");
+  move("world-7",2,"world-9","Story: Bonnie part 2 Down did not select Buzz part 2");
+  move("world-12",2,"remember-0","Story: Haunted Bakery Down did not select Slot 1");
+  move("world-13",2,"remember-1","Story: Junkyard Down did not select Slot 2");
+  move("remember-1",1,"world-13","Story: Slot 2 Up did not select Junkyard");
+  Require(!NativeUI::TestNavContains("world-0")&&!NativeUI::TestNavContains("world-8"),"Story listed a Toy Box world or the current level");
   Require(IsOpen()&&NativeUI::vertexCount<kMaxVertices*9/10,"story worlds page is too close to the vertex limit");
   NativeUI::TestNavFocus("world-4");for(int i=0;i<30;++i)Draw();Require(CheatMenuUI::TestPageScroll()==0&&NativeUI::TestNavVisible("world-4"),"Train Rescue is selected with its name cut off");Capture(L"teleport-story-top.rgba");
   NativeUI::TestNavFocus("world-10");for(int i=0;i<30;++i)Draw();Require(NativeUI::TestNavVisible("world-10"),"controller cannot reach the story worlds");Capture(L"teleport-story-worlds.rgba");
   NativeUI::TestNavFocus("forget-5");for(int i=0;i<30;++i)Draw();Require(NativeUI::TestNavVisible("forget-5"),"story list hides the last saved point");
-  {const bool accept=testAccept;testAccept=true;unsigned before=submitCount;NativeUI::TestNavFocus("world-10");for(int i=0;i<30;++i)Draw();NativeUI::TestNavInput(0,true,0,false);Draw();
-   Require(submitCount==before+1&&submitted.action==TS3CheatTravelWorld&&submitted.amount==10,"Buzz part 2 did not request story travel");
+  {const bool accept=testAccept;testAccept=true;unsigned before=submitCount;NativeUI::TestNavFocus("world-9");for(int i=0;i<30;++i)Draw();NativeUI::TestNavInput(0,true,0,false);Draw();
+   Require(submitCount==before+1&&submitted.action==TS3CheatTravelWorld&&submitted.amount==9,"Buzz part 2 did not request story travel");
    testAcknowledged=submitted.id;NativeUI::TestNavInput(0,false,0,false);Draw();Draw();
    Require(!IsOpen(),"story travel did not close the menu");open=true;CheatMenuUI::Opened(&rt);CheatMenuUI::TestSelectPage(2);Draw();Draw();testAccept=accept;}
   testStoryWorld=-1;testToyBox=true;
   // Debug: no tab until Settings > Advanced turns it on; then it sits apart at the bottom of the sidebar.
   Require(!NativeUI::TestNavContains("Debug"),"Debug tab shown while the switch is off");
   CheatMenuUI::TestDebugCategory(true);CheatMenuUI::TestSelectPage(9);Draw();Draw();
-  Require(NativeUI::TestNavContains("Debug")&&NativeUI::TestNavContains("debug-item-0")&&NativeUI::TestNavContains("debug-item-12")&&NativeUI::TestNavContains("debug-item-23")&&!NativeUI::TestNavContains("debug-item-24")&&NativeUI::TestNavContains("debug-filter-6"),"Debug page missing its controls");
+  Require(NativeUI::TestNavContains("Debug")&&NativeUI::TestNavContains("debug-item-0")&&NativeUI::TestNavContains("debug-item-12")&&NativeUI::TestNavContains("debug-item-24")&&!NativeUI::TestNavContains("debug-item-25")&&NativeUI::TestNavContains("debug-filter-6"),"Debug page missing its controls");
   Capture(L"debug-page.rgba");
   CheatMenuUI::TestSelectPage(6);CheatMenuUI::TestCreditsScroll();for(int i=0;i<20;++i)Draw();Capture(L"settings-advanced.rgba");
   // About with the Ko-fi card, in both themes.
@@ -202,16 +202,16 @@ extern "C" void TestEntry(){
   move("debug-item-1",3,"debug-item-0","Debug: Skate Park Left did not select Stunt Park");
   // A filter keeps only its group: Developer is the three test maps.
   {const char* f="debug-filter-6";NativeUI::TestNavFocus(f);for(int i=0;i<12;++i)Draw();NativeUI::TestNavInput(0,true,0,false);Draw();NativeUI::TestNavInput(0,false,0,false);Draw();Draw();
-   Require(!NativeUI::TestNavContains("debug-item-0")&&!NativeUI::TestNavContains("debug-item-11")&&NativeUI::TestNavContains("debug-item-6")&&NativeUI::TestNavContains("debug-item-8")&&
-    NativeUI::TestNavContains("debug-item-22")&&NativeUI::TestNavContains("debug-item-23"),"Developer filter shows the wrong items");
+   Require(!NativeUI::TestNavContains("debug-item-0")&&!NativeUI::TestNavContains("debug-item-12")&&NativeUI::TestNavContains("debug-item-7")&&NativeUI::TestNavContains("debug-item-9")&&
+    NativeUI::TestNavContains("debug-item-23")&&NativeUI::TestNavContains("debug-item-24"),"Developer filter shows the wrong items");
    Capture(L"debug-page-developer.rgba");
    NativeUI::TestNavFocus("debug-filter-0");for(int i=0;i<12;++i)Draw();NativeUI::TestNavInput(0,true,0,false);Draw();NativeUI::TestNavInput(0,false,0,false);Draw();Draw();
    Require(NativeUI::TestNavContains("debug-item-0"),"All filter did not bring the list back");}
   // In a hidden world its own Go is off.
   testDebugWorld=2;Draw();Draw();Require(!NativeUI::TestNavContains("debug-item-2"),"Debug: the current hidden world kept its Go");testDebugWorld=-1;Draw();Draw();
   // Shooting Gallery: only Debug, even with the switch off, and the switch can't be turned off; the badge says where.
-  testPlace=1;testToyBox=false;testDebugWorld=5;CheatMenuUI::TestDebugCategory(false);CheatMenuUI::TestSelectPage(0);Draw();Draw();
-  Require(NativeUI::TestNavContains("Debug")&&NativeUI::TestNavContains("debug-item-0")&&!NativeUI::TestNavContains("debug-item-5")&&
+  testPlace=1;testToyBox=false;testDebugWorld=6;CheatMenuUI::TestDebugCategory(false);CheatMenuUI::TestSelectPage(0);Draw();Draw();
+  Require(NativeUI::TestNavContains("Debug")&&NativeUI::TestNavContains("debug-item-0")&&!NativeUI::TestNavContains("debug-item-6")&&
    !NativeUI::TestNavContains("Player")&&!NativeUI::TestNavContains("Teleport")&&!NativeUI::TestNavContains("Objects"),"Shooting Gallery: a category other than Debug is open");
   Capture(L"shooting-gallery-menu.rgba");
   CheatMenuUI::TestSelectPage(6);CheatMenuUI::TestCreditsScroll();for(int i=0;i<20;++i)Draw();
@@ -226,8 +226,8 @@ extern "C" void TestEntry(){
   CheatMenuUI::TestSelectPage(0);NativeUI::TestNavScroll(-10);for(int i=0;i<12;++i)Draw();NativeUI::TestNavScroll(0);Draw();Capture(L"hidden-world-zurg.rgba");
   NativeUI::TestNavScroll(10);for(int i=0;i<12;++i)Draw();NativeUI::TestNavScroll(0);Draw();
   testPlace=0;testToyBox=true;testDebugWorld=-1;CheatMenuUI::TestSelectPage(9);Draw();Draw();
-  {const bool accept=testAccept;testAccept=true;unsigned before=submitCount;NativeUI::TestNavFocus("debug-item-5");for(int i=0;i<30;++i)Draw();NativeUI::TestNavInput(0,true,0,false);Draw();
-   Require(submitCount==before+1&&submitted.action==TS3CheatDebugItem&&submitted.amount==5,"the Shooting Gallery did not request Debug travel");
+  {const bool accept=testAccept;testAccept=true;unsigned before=submitCount;NativeUI::TestNavFocus("debug-item-6");for(int i=0;i<30;++i)Draw();NativeUI::TestNavInput(0,true,0,false);Draw();
+   Require(submitCount==before+1&&submitted.action==TS3CheatDebugItem&&submitted.amount==6,"the Shooting Gallery did not request Debug travel");
    testAcknowledged=submitted.id;NativeUI::TestNavInput(0,false,0,false);Draw();Draw();
    Require(!IsOpen(),"Debug travel did not close the menu");open=true;CheatMenuUI::Opened(&rt);Draw();Draw();testAccept=accept;}
   CheatMenuUI::TestDebugCategory(false);CheatMenuUI::TestSelectPage(9);Draw();Draw();

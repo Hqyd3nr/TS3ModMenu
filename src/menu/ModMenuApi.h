@@ -2,7 +2,7 @@
 // Shared by dinput8.dll and TS3ModMenu.dll. Raise TS3MenuApiVersion whenever a struct or command
 // changes, so a mismatched pair of DLLs refuses to connect.
 #include <stdint.h>
-inline constexpr uint32_t TS3MenuApiVersion=16;
+inline constexpr uint32_t TS3MenuApiVersion=18;
 // Objects: every carriable model the game ships (assets/characters/carriable),
 // minus five without carry motions or with no real model, then the carryable
 // animals, then the breakables that only the backend breaks (gift presents, the
@@ -17,9 +17,9 @@ inline constexpr unsigned TS3VehicleCount=12;
 // Teleport > Worlds. The first four are Toy Box (Town, then the Spaceport, Enchanted Glen and
 // Haunted House interiors); the rest are the story levels and their parts, for Story Mode.
 inline constexpr unsigned TS3ToyBoxWorldCount=4;
-inline constexpr unsigned TS3WorldCount=15;
+inline constexpr unsigned TS3WorldCount=14;
 // Debug category: levels and maps the PC game never loads.
-inline constexpr unsigned TS3DebugItemCount=24;
+inline constexpr unsigned TS3DebugItemCount=25;
 inline bool TS3VehicleIsCar(unsigned i){return i<4||(i>=6&&i<=9)||i==11;}
 
 // Fixed-width POD ABI between dinput8 (game thread) and the in-game renderer.
@@ -88,6 +88,8 @@ struct TS3CheatMenuApi {
 // SetOpen(1) once per visible frame; expires after 750 ms without refresh.
 // SetOpen(2) requests one gameplay snapshot without opening or capturing input.
 // SetOpen(0) on close/device loss. ReadSnapshot is a cheap copy, not a scan.
+// SetOpen(3) when the game window is asked to close (Alt+F4, the X button, Windows shutting down):
+// an error after that is reported as the game closing with an error, not as a crash.
 // Submit accepts one outstanding command; observe lastCommandId before another.
 // Commands are accepted on the game's actor update thread and are context-bound.
 // Region travel is deferred to the native main-loop callback for safe streaming.

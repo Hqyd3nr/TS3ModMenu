@@ -19,5 +19,7 @@ try{
  & .\DiagnosticsTest.exe; if($LASTEXITCODE -ne 0){throw "Diagnostics test failed: $LASTEXITCODE"}
  & .\DiagnosticsTest.exe crash; Write-Output "crash run exit code: $LASTEXITCODE"
  & .\DiagnosticsTest.exe verify; if($LASTEXITCODE -ne 0){throw "Crash report check failed"}
+ & .\DiagnosticsTest.exe closing; Write-Output "closing run exit code: $LASTEXITCODE"
+ & .\DiagnosticsTest.exe verifyclosed; if($LASTEXITCODE -ne 0){throw "Closing report check failed"}
 } finally {Pop-Location}
 Write-Output $out

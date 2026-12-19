@@ -30,6 +30,7 @@ static void Copy(void* to,const void* from,SIZE_T bytes){
 // it counts as closed.
 static bool Open(){return openFlag&&(DWORD)(GetTickCount()-(DWORD)openTick)<750;}
 static void SetOpen(uint32_t open){
+ if(open==3){Diagnostics::GameClosing();return;}   // the game window was asked to close, not the menu
  // Log opening and closing once per change; SetOpen(1) repeats every frame while the menu is open.
  if(open!=2&&LONG(open!=0)!=Diagnostics::menuOpen){
   InterlockedExchange(&Diagnostics::menuOpen,open!=0);
@@ -337,7 +338,7 @@ static const char* NotReadyReason(void* actor){
   if(!actor||actor!=Player())return "no player in control yet (title screen, loading or a cutscene)";
   BYTE* save=*(BYTE**)A(0xb29a60);void* wm=*(void**)A(0xb2c760);
   if(!save||!*(void**)(save+0x1a0)||!wm)return "no save is loaded yet";
-  if(NativeMenuOpen())return "a game menu is open (pause, shop or quest)";
+  if(NativeMenuOpen())return "a game menu is open (pause, shop or mission)";
  }__except(EXCEPTION_EXECUTE_HANDLER){}
  return "the game is loading or changing area";
 }
@@ -416,7 +417,7 @@ static void Tick(void* actor){
    LogNames::World(file,c.toyBox,where);
    // A hidden Debug world goes by its menu name: it's neither a Toy Box world nor a whole story level.
    const int hidden=WorldTravel::ready?WorldTravel::CurrentDebug():-1;
-   if(hidden>=0)wsprintfA(text,"[Game] In gameplay: %s (hidden world), world %d, save slot %d",LogNames::debugItems[hidden],c.world,c.slot+1);
+   if(hidden>=0)wsprintfA(text,"[Game] In gameplay: %s (Debug level), world %d, save slot %d",LogNames::debugItems[hidden],c.world,c.slot+1);
    else wsprintfA(text,"[Game] In gameplay: %s, world %d, save slot %d, %s",where,c.world,c.slot+1,c.toyBox?"Toy Box":"Story Mode");
    Diagnostics::Write(Diagnostics::Info,text);}
   else if(gallery){char text[96];wsprintfA(text,"[Game] In the Shooting Gallery, save slot %d: only Debug works here",c.slot+1);Diagnostics::Write(Diagnostics::Info,text);}

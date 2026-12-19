@@ -74,6 +74,10 @@ extern "C" void TestEntry(){
  pad.buttons=0x1000|0x4000;pad.ly=-9000;pad.rx=5000;flightOwnsFaceButtons=true;
  Check(PadState(0,&output)==0&&output.buttons==0x4000&&output.lx==0&&output.ly==0&&output.rx==5000);
  flightOwnsFaceButtons=false;Check(PadState(0,&output)==0&&output.lx==21000&&output.ly==-9000);pad.buttons=0;pad.ly=pad.rx=0;
+ // Shooting Gallery: X and RB never reach the game; RT, A, B and the sticks do.
+ pad.buttons=0x4000|0x0200|0x1000|0x2000;pad.rightTrigger=200;galleryHideButtons=0x4200;
+ Check(PadState(0,&output)==0&&output.buttons==0x3000&&output.rightTrigger==200&&output.lx==21000);
+ galleryHideButtons=0;Check(PadState(0,&output)==0&&output.buttons==0x7200);pad.buttons=0;pad.rightTrigger=0;
 
 
  // Shooting Gallery: a controller fire press shows as the left mouse button: held in the mouse state, and a

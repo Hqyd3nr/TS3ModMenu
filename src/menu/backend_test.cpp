@@ -41,7 +41,7 @@ typedef void*(*RewardPropertyFn)(void*,int,const char*);
 typedef const char*(*RewardValueFn)(void*,int);
 static bool RewardWorldIsToyBox(void*,RewardPropertyFn,RewardValueFn){return true;}
 static const char* RewardWorldProperty(void*,int,const char*,RewardPropertyFn,RewardValueFn){return "st_daycare";}
-namespace MenuInputGate{static volatile LONG galleryClick,galleryBlockClick;static bool external;static void SetExternalMenu(bool v){external=v;}static void InitializeExternal(){}static bool hooksReady=true;static volatile LONG gameplayTick;static bool ConsoleOpen(){return false;}}
+namespace MenuInputGate{static volatile LONG galleryClick,galleryBlockClick,galleryHideButtons;static bool external;static void SetExternalMenu(bool v){external=v;}static void InitializeExternal(){}static bool hooksReady=true;static volatile LONG gameplayTick;static bool ConsoleOpen(){return false;}}
 #include "../backend/ModDiagnostics.h"
 #include "../backend/ModMenuBridge.cpp"
 // The game's World_SetWorldPath, faked: records the folder name it was handed.
@@ -50,6 +50,11 @@ static void TestSetWorldPath(void*,const char* name,int slot){lstrcpynA(testWorl
 // A fake sound bank table for the gallery sound line: testTable's lines, then the end of the file.
 static const char* testTable[4];static unsigned testLine;
 static bool TestReadLine(void*,char* buffer,unsigned size){const char* t=testTable[testLine];if(!t)return false;++testLine;unsigned i=0;for(;t[i]&&i+1<size;++i)buffer[i]=t[i];buffer[i]=0;return true;}
+// A fake FileList.txt for the world sound lists: the loader hands back testFile, the free counts calls.
+static char testFile[4096];static unsigned testFrees;
+static BYTE* TestLoadFile(const char*,int* size,ULONG_PTR,ULONG_PTR,ULONG_PTR){*size=lstrlenA(testFile);return (BYTE*)testFile;}
+static void TestFreeFile(void*){++testFrees;}
+static unsigned Occurrences(const char* text,const char* part){unsigned n=0;const int l=lstrlenA(part);for(;*text;++text)if(CompareStringA(LOCALE_INVARIANT,0,text,l,part,l)==CSTR_EQUAL)++n;return n;}
 static unsigned TestReadTable(unsigned& gallery){char buffer[0x800];unsigned n=0;gallery=0;testLine=0;
  for(bool more=CheatMenuBridge::GallerySound::FirstLine(0,buffer,sizeof(buffer));more;more=CheatMenuBridge::GallerySound::ReadLine(0,buffer,sizeof(buffer))){++n;if(lstrcmpA(buffer,CheatMenuBridge::GallerySound::line)==0)++gallery;}
  return n;}
@@ -111,7 +116,11 @@ extern "C" void TestEntry(){
  // Session log level names: the game's world file becomes a level name, the file kept beside it.
  {char w[80];LogNames::World("st_daycare",false,w);Check(lstrcmpA(w,"Sunnyside Daycare (st_daycare)")==0);
   LogNames::World("worlds/ST_Junkyard.zip",false,w);Check(lstrcmpA(w,"Junkyard (st_junkyard)")==0);
-  LogNames::World("westerntown",true,w);Check(lstrcmpA(w,"Toy Box (westerntown)")==0);
+  LogNames::World("westerntown",true,w);Check(lstrcmpA(w,"Western Town (westerntown)")==0);
+  LogNames::World("toybox_new",true,w);Check(lstrcmpA(w,"Toy Box (toybox_new)")==0);
+  // Every level Teleport lists is logged by its menu name, then its file.
+  for(unsigned i=0;i<TS3WorldCount;++i){LogNames::World(WorldTravel::levels[i],i<TS3ToyBoxWorldCount,w);const int n=lstrlenA(LogNames::worlds[i]);
+   Check(w[n]==' '&&w[n+1]=='(');w[n]=0;Check(lstrcmpA(w,LogNames::worlds[i])==0);}
   LogNames::World(0,true,w);Check(lstrcmpA(w,"Toy Box")==0);LogNames::World("st_newlevel",false,w);Check(lstrcmpA(w,"st_newlevel")==0);
   LogNames::World(0,false,w);Check(lstrcmpA(w,"unknown world")==0);
   LogNames::Npc(1|(6<<8),w);Check(lstrcmpA(w,"Alien, Zombie")==0);LogNames::Npc(7|(5<<8),w);Check(lstrcmpA(w,"Hamm")==0);LogNames::Npc(2,w);Check(lstrcmpA(w,"Fairy")==0);}
@@ -707,7 +716,7 @@ extern "C" void TestEntry(){
   Check(lstrcmpA(LogNames::worlds[0],"Western Town")==0&&lstrcmpA(WorldTravel::levels[3],"HauntedHouse_Tutorial")==0&&WorldTravel::townArrival[1]==5);
   // Shooting Gallery controls: off unless the game code they use checks out; a pulled RT then clicks nothing.
   GalleryTrigger::Install();Check(!GalleryTrigger::ready);
-  testPadConnected=true;testPad.rt=255;testPad.buttons=0x0200;GalleryTrigger::Frame();Check(!MenuInputGate::galleryClick);testPadConnected=false;testPad.rt=0;testPad.buttons=0;
+  testPadConnected=true;testPad.rt=255;testPad.buttons=0x0200;GalleryTrigger::Frame();Check(!MenuInputGate::galleryClick&&!MenuInputGate::galleryHideButtons);testPadConnected=false;testPad.rt=0;testPad.buttons=0;
   // Shooting Gallery sounds: nothing is patched without the game's code; the bank line is handed over once,
   // at the end of a table that lacks it, again on a fresh read, and never when the table already has it.
   GallerySound::Install();Check(!GallerySound::installed);
@@ -718,39 +727,61 @@ extern "C" void TestEntry(){
    testTable[1]="shooting_gallery.fev,shooting_gallery_shooting_gallery_se.bank\r\n";Check(TestReadTable(gallery)==2&&gallery==0);
    testTable[0]=0;testLine=0;GallerySound::listed=GallerySound::given=false;Check(!GallerySound::ReadLine(0,buffer,10));
    GallerySound::original=old;GallerySound::added=false;}
+  // World sound lists: nothing is patched without the game's code. FileList.txt gets, for each world, only the
+  // banks its sections lack (headers and banks in any case, blanks and comments as the game reads them), the
+  // game frees its own copy, other files pass through, and a file that already lists everything is unchanged.
+  Check(!WorldSounds::installed);
+  {WorldSounds::LoadFn oldLoad=WorldSounds::load;WorldSounds::FreeFn oldFree=WorldSounds::release;WorldSounds::load=TestLoadFile;WorldSounds::release=TestFreeFile;
+   lstrcpyA(testFile,"[all]\r\nvar\\a.var\r\n[trainstub]\r\n  trainstub.fev // the train\r\n[ST_BuzzFlight]\r\nst_buzzgame.fev\r\nST_BUZZFLIGHT.FEV\r\nbuzz.fev\r\n[ST_BuzzGame_Int]\r\nbuzz.fev\r\nst_buzzgame_INT.fev\r\nzurgbot.fev");
+   testFrees=0;int size=0;
+   BYTE* text=WorldSounds::Load("filelist.txt",&size,0,0,0);
+   Check(text&&text!=(BYTE*)testFile&&testFrees==1&&WorldSounds::added==WorldSounds::sectionCount-1&&size==lstrlenA((char*)text)&&size>lstrlenA(testFile));
+   if(text){const char* t=(const char*)text;
+    Check(Occurrences(t,"zurgbot.fev\r\n[TrainStub]\r\nwoody.fev\r\ncows_train.fev\r\ngreenalien.fev\r\n\r\n[")==1&&Occurrences(t,"trainstub.fev")==1);
+    Check(Occurrences(t,"[ST_BuzzGame_INT]\r\nst_buzzflight.fev\r\nst_buzzgame.fev\r\n")==1&&Occurrences(t,"zurgbot.fev")==1&&Occurrences(t,"[ST_BuzzFlight]")==1);
+    Check(Occurrences(t,"[ST_Bonnie_Woody_Rocket]\r\nst_bonnie_woody.fev\r\nst_bonnie_woody_rocket.fev\r\nwoody.fev\r\n")==1&&Occurrences(t,"jesse.fev")==0);
+    Check(Occurrences(t,"[ST_AndysBasement]\r\nst_andysbasement.fev\r\n")==1&&Occurrences(t,"[WT_SkatePark]\r\nwesterntown.fev\r\n")==1&&Occurrences(t,"zurg_main.fev\r\n")==3);}
+   Check(WorldSounds::Load("FileList.txt",&size,0,0,0)==(BYTE*)testFile);   // the first copy is still out
+   WorldSounds::Free(text);Check(testFrees==1&&!WorldSounds::given);WorldSounds::Free(testFile);Check(testFrees==2);
+   size=0;Check(WorldSounds::Load("other.txt",&size,0,0,0)==(BYTE*)testFile&&size==lstrlenA(testFile));
+   testFile[0]=0;for(unsigned i=0;i<WorldSounds::sectionCount;++i){lstrcatA(testFile,"[");lstrcatA(testFile,WorldSounds::sections[i].name);lstrcatA(testFile,"]\r\n");
+    for(unsigned k=0;WorldSounds::sections[i].banks[k];++k){lstrcatA(testFile,WorldSounds::sections[i].banks[k]);lstrcatA(testFile,"\r\n");}}
+   testFrees=0;WorldSounds::added=0;Check(WorldSounds::Load("FileList.txt",&size,0,0,0)==(BYTE*)testFile&&!testFrees&&!WorldSounds::added);
+   WorldSounds::load=oldLoad;WorldSounds::release=oldFree;WorldSounds::added=0;}
   // Debug worlds: levels and maps the PC game never loads.
   q.action=TS3CheatDebugItem;for(unsigned i=0;i<TS3DebugItemCount;++i){q.amount=i;Check(Submit(&q,sizeof(q)));queueState=0;}q.amount=TS3DebugItemCount;Check(!Submit(&q,sizeof(q)));
   q.action=TS3CheatDebugItem+1;q.amount=0;Check(!Submit(&q,sizeof(q)));
-  Check(lstrcmpA(WorldTravel::debugWorlds[3].row,"TrainStub")==0&&lstrcmpA(WorldTravel::debugWorlds[4].row,"ST_BuzzFlight")==0&&lstrcmpA(WorldTravel::debugWorlds[5].row,"ShootingGallery")==0&&
-   lstrcmpA(WorldTravel::debugWorlds[8].row,"holoempty")==0&&!WorldTravel::debugWorlds[8].files);
-  // Andy's basement moved to Teleport's story worlds; galleryItem points at the gallery's row.
-  for(unsigned i=0;i<TS3DebugItemCount;++i)Check(lstrcmpiA(WorldTravel::debugWorlds[i].row,"ST_AndysBasement")!=0);
+  Check(lstrcmpA(WorldTravel::debugWorlds[3].row,"TrainStub")==0&&lstrcmpA(WorldTravel::debugWorlds[5].row,"ST_BuzzFlight")==0&&lstrcmpA(WorldTravel::debugWorlds[6].row,"ShootingGallery")==0&&
+   lstrcmpA(WorldTravel::debugWorlds[9].row,"holoempty")==0&&!WorldTravel::debugWorlds[9].files);
+  // Andy's Basement is the Wii's own level, with the other Wii parts; galleryItem points at the gallery's row.
+  Check(lstrcmpA(WorldTravel::debugWorlds[4].row,"ST_AndysBasement")==0&&lstrcmpA(LogNames::debugItems[4],"Andy's Basement")==0);
+  for(unsigned i=0;i<TS3WorldCount;++i)Check(lstrcmpiA(WorldTravel::levels[i],"ST_AndysBasement")!=0);
   Check(lstrcmpA(WorldTravel::debugWorlds[WorldTravel::galleryItem].row,"ShootingGallery")==0&&!WorldTravel::debugWorlds[WorldTravel::galleryItem].files);
   // Log names are the menu's names, without platform tags.
-  Check(lstrcmpA(LogNames::debugItems[5],"Shooting Gallery")==0&&lstrcmpA(LogNames::debugItems[8],"Empty test map")==0&&
-   lstrcmpA(LogNames::debugItems[11],"Story mode hub")==0&&lstrcmpA(LogNames::debugItems[13],"Enchanted Glen outside")==0&&lstrcmpA(LogNames::debugItems[TS3DebugItemCount-1],"Teeny Racer ring test")==0);
+  Check(lstrcmpA(LogNames::debugItems[6],"Shooting Gallery")==0&&lstrcmpA(LogNames::debugItems[9],"Empty test map")==0&&
+   lstrcmpA(LogNames::debugItems[12],"Story mode hub")==0&&lstrcmpA(LogNames::debugItems[14],"Enchanted Glen outside")==0&&lstrcmpA(LogNames::debugItems[TS3DebugItemCount-1],"Teeny Racer ring test")==0);
   {auto has=[](const char* s,const char* t){for(;*s;++s){const char *x=s,*y=t;while(*x&&*y&&*x==*y){++x;++y;}if(!*y)return true;}return false;};
    for(unsigned i=0;i<TS3DebugItemCount;++i)Check(!has(LogNames::debugItems[i],"PS3")&&!has(LogNames::debugItems[i],"(Wii)"));}
   // Shooting Gallery menu state: without the game's code, never the gallery and never a Debug world.
   {Context g;Check(!GalleryContext(0,g)&&!InGallery()&&Place(true)==0&&Place(false)==0);}
   // The story mode hub borrows HoloTest and starts at Woody's locator; the Skate Park keeps its row and gets a locator.
-  Check(lstrcmpA(WorldTravel::debugWorlds[11].row,"HoloTest")==0&&lstrcmpA(WorldTravel::debugWorlds[11].files,"gui_storymode")==0&&
-   lstrcmpA(WorldTravel::debugWorlds[11].spawn,"LOC_Woody|Transform")==0&&!WorldTravel::debugWorlds[1].files&&WorldTravel::debugWorlds[1].spawn);
+  Check(lstrcmpA(WorldTravel::debugWorlds[12].row,"HoloTest")==0&&lstrcmpA(WorldTravel::debugWorlds[12].files,"gui_storymode")==0&&
+   lstrcmpA(WorldTravel::debugWorlds[12].spawn,"LOC_Woody|Transform")==0&&!WorldTravel::debugWorlds[1].files&&WorldTravel::debugWorlds[1].spawn);
   for(unsigned i=0;i<TS3DebugItemCount;++i)Check(WorldTravel::debugWorlds[i].row&&*WorldTravel::debugWorlds[i].row);
   // Without the game's code the borrowed-row relays stay off.
   WorldTravel::InstallRedirect();Check(!WorldTravel::redirectReady);
   // World path swap: the current item's row gets its folder; another slot is left alone; another world ends the item.
   {WorldTravel::SetWorldPathFn old=WorldTravel::setWorldPath;WorldTravel::setWorldPath=TestSetWorldPath;
    WorldTravel::redirect=-1;WorldTravel::SetWorldPath(0,"HoloTest",0);Check(lstrcmpA(testWorldPath,"HoloTest")==0&&testWorldSlot==0);
-   WorldTravel::redirect=11;WorldTravel::SetWorldPath(0,"HoloTest",0);Check(lstrcmpA(testWorldPath,"gui_storymode")==0&&lstrcmpA(WorldTravel::mainWorld,"gui_storymode")==0&&WorldTravel::redirect==11);
-   WorldTravel::SetWorldPath(0,"HoloTest",1);Check(lstrcmpA(testWorldPath,"HoloTest")==0&&testWorldSlot==1&&WorldTravel::redirect==11);
+   WorldTravel::redirect=12;WorldTravel::SetWorldPath(0,"HoloTest",0);Check(lstrcmpA(testWorldPath,"gui_storymode")==0&&lstrcmpA(WorldTravel::mainWorld,"gui_storymode")==0&&WorldTravel::redirect==12);
+   WorldTravel::SetWorldPath(0,"HoloTest",1);Check(lstrcmpA(testWorldPath,"HoloTest")==0&&testWorldSlot==1&&WorldTravel::redirect==12);
    WorldTravel::SetWorldPath(0,"WesternTown",0);Check(lstrcmpA(testWorldPath,"WesternTown")==0&&WorldTravel::redirect==-1&&lstrcmpA(WorldTravel::mainWorld,"WesternTown")==0);
    WorldTravel::redirect=1;WorldTravel::SetWorldPath(0,"WT_SkatePark",0);Check(lstrcmpA(testWorldPath,"WT_SkatePark")==0&&WorldTravel::redirect==1);
    WorldTravel::redirect=-1;WorldTravel::mainWorld[0]=0;WorldTravel::setWorldPath=old;}
-  // Story Mode worlds follow the four Toy Box ones; Andy's Basement follows Andy's House; each two-part level keeps its parts together.
+  // Story Mode worlds follow the four Toy Box ones; each two-part level keeps its parts together.
   Check(!WorldTravel::IsStory(TS3ToyBoxWorldCount-1)&&WorldTravel::IsStory(TS3ToyBoxWorldCount)&&WorldTravel::IsStory(TS3WorldCount-1)&&!WorldTravel::IsStory(TS3WorldCount));
-  Check(lstrcmpA(WorldTravel::levels[4],"ST_Train")==0&&lstrcmpA(WorldTravel::levels[6],"ST_AndysBasement")==0&&lstrcmpA(WorldTravel::levels[8],"ST_Bonnie_Woody_Rocket")==0&&lstrcmpA(WorldTravel::levels[10],"ST_BuzzGame_INT")==0&&lstrcmpA(WorldTravel::levels[TS3WorldCount-1],"ST_JunkYard")==0);
-  Check(lstrcmpA(LogNames::worlds[6],"Andy's Basement")==0&&lstrcmpA(LogNames::worlds[8],"Bonnie's House, part 2")==0&&lstrcmpA(LogNames::worlds[10],"Buzz Video Game, part 2")==0&&lstrcmpA(LogNames::worlds[TS3WorldCount-1],"Junkyard")==0);
+  Check(lstrcmpA(WorldTravel::levels[4],"ST_Train")==0&&lstrcmpA(WorldTravel::levels[5],"ST_AndysRoom")==0&&lstrcmpA(WorldTravel::levels[7],"ST_Bonnie_Woody_Rocket")==0&&lstrcmpA(WorldTravel::levels[9],"ST_BuzzGame_INT")==0&&lstrcmpA(WorldTravel::levels[TS3WorldCount-1],"ST_JunkYard")==0);
+  Check(lstrcmpA(LogNames::worlds[5],"Andy's House")==0&&lstrcmpA(LogNames::worlds[7],"Bonnie's House, part 2")==0&&lstrcmpA(LogNames::worlds[9],"Buzz Video Game, part 2")==0&&lstrcmpA(LogNames::worlds[TS3WorldCount-1],"Junkyard")==0);
   unsigned slotActions[]={TS3CheatRememberPosition,TS3CheatReturnPosition,TS3CheatClearPosition};for(unsigned act:slotActions){q.action=act;q.amount=5;Check(Submit(&q,sizeof(q)));queueState=0;q.amount=6;Check(!Submit(&q,sizeof(q)));}
   q.action=TS3CheatRunMultiplier;q.value=.5f;Check(Submit(&q,sizeof(q)));queueState=0;q.value=5;Check(Submit(&q,sizeof(q)));queueState=0;q.value=5.1f;Check(!Submit(&q,sizeof(q)));
   union {unsigned bits;float value;} nan;nan.bits=0x7fc00000;q.value=nan.value;Check(!Submit(&q,sizeof(q)));

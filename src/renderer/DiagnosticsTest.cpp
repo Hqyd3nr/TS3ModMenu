@@ -2,6 +2,8 @@
 // Run from an empty folder: it creates Mod Menu\Logs and Mod Menu\CrashDumps next to the exe.
 //   DiagnosticsTest.exe          logging, rotation, dedup, Latest.log, console preview images
 //   DiagnosticsTest.exe crash    starts logging, then crashes on purpose (crash report + dump)
+//   DiagnosticsTest.exe closing  the same, after the game window was "closed": a closed-with-error report
+//   DiagnosticsTest.exe verify / verifyclosed   checks the report that run left behind
 #define WIN32_LEAN_AND_MEAN
 #define TRACE_CONSOLE_TEST
 #include <windows.h>
@@ -38,6 +40,21 @@ extern "C" void TestEntry(){
  WCHAR dir[MAX_PATH];Diagnostics::GameFolder(dir);const WCHAR* cmd=GetCommandLineW();
  bool crash=false;for(const WCHAR* c=cmd;*c;++c)if(c[0]=='c'&&c[1]=='r'&&c[2]=='a'&&c[3]=='s'&&c[4]=='h')crash=true;
  if(crash){Diagnostics::describe=Describe;Diagnostics::Start();Sleep(400);Crash();ExitProcess(3);}
+ if(lstrcmpW(cmd+lstrlenW(cmd)-7,L"closing")==0){Diagnostics::describe=Describe;Diagnostics::Start();Diagnostics::GameClosing();Sleep(400);Crash();ExitProcess(3);}
+ if(lstrcmpW(cmd+lstrlenW(cmd)-12,L"verifyclosed")==0){
+  WCHAR p[MAX_PATH];lstrcpyW(p,dir);lstrcatW(p,L"Mod Menu\\CrashDumps\\ClosedWithError-*.txt");WIN32_FIND_DATAW fd;HANDLE h=FindFirstFileW(p,&fd);
+  Check(h!=INVALID_HANDLE_VALUE,"closed-with-error report exists");
+  if(h!=INVALID_HANDLE_VALUE){FindClose(h);WCHAR full[MAX_PATH];lstrcpyW(full,dir);lstrcatW(full,L"Mod Menu\\CrashDumps\\");lstrcatW(full,fd.cFileName);DWORD n=0;char* r=ReadAll(full,&n);
+   Check(r&&Has(r,"the game closed with an error"),"report: closing title");Check(r&&!Has(r,"crash report"),"report: not called a crash report");
+   Check(r&&Has(r,"after its window was closed"),"report: says the window was closed");Check(r&&Has(r,"Error time:"),"report: error time");
+   Check(r&&Has(r,"Exception: Access violation"),"report: exception");Check(r&&Has(r,"before the error"),"report: last action timing");
+   Check(r&&Has(r,"Crash dump: written"),"report: dump written");}
+  WCHAR c2[MAX_PATH];lstrcpyW(c2,dir);lstrcatW(c2,L"Mod Menu\\CrashDumps\\Crash-*.txt");Check(CountFiles(c2)==1,"normal crash reports untouched");
+  WCHAR latest[MAX_PATH];lstrcpyW(latest,dir);lstrcatW(latest,L"Mod Menu\\Logs\\Latest.log");DWORD s=0;char* t=ReadAll(latest,&s);
+  Check(t&&Has(t,"WARNING [Game] The game closed with an error while quitting"),"log: warning, not FATAL");Check(t&&!Has(t,"FATAL"),"log: no FATAL line");
+  Check(t&&Has(t,"[Game] The game window was closed"),"log: closing noted");
+  char line[96];wsprintfA(line,"Closing report check: %u checks, %u failures\r\n",checks,failures);Out(line);ExitProcess(failures?1:0);
+ }
  if(lstrcmpW(cmd+lstrlenW(cmd)-6,L"verify")==0){
   WCHAR p[MAX_PATH];lstrcpyW(p,dir);lstrcatW(p,L"Mod Menu\\CrashDumps\\Crash-*.txt");WIN32_FIND_DATAW fd;HANDLE h=FindFirstFileW(p,&fd);
   Check(h!=INVALID_HANDLE_VALUE,"crash report exists");

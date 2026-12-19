@@ -1,2 +1,2 @@
 #pragma once
-#define TS3_STRING_SEED 0xFFFABF67u
+#define TS3_STRING_SEED 0x8020557Au

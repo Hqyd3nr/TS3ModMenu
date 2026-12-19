@@ -400,20 +400,18 @@ static void TeleportPage(){
  // Story Mode: the story levels and their second parts, switched like the levels' own exits but without
  // the save, which would mark the level as completed. Your current world has no Go. Each world shows its
  // own loading screen from the game (add-world-loading.py).
- const IconIndex worldArt[]={LevelTown,LevelSpaceport,LevelGlen,LevelHaunted,LevelTrain,LevelAndys,LevelBasement,
+ const IconIndex worldArt[]={LevelTown,LevelSpaceport,LevelGlen,LevelHaunted,LevelTrain,LevelAndys,
   LevelBonnie,LevelBonnieRocket,LevelBuzzGame,LevelBuzzInside,LevelDaycare,LevelPrison,LevelBakery,LevelJunkyard};
- const char* worlds[]={"Western Town","Zurg's Spaceport","Enchanted Glen","Sid's Haunted House","Train Rescue","Andy's House","Andy's Basement",
+ const char* worlds[]={"Western Town","Zurg's Spaceport","Enchanted Glen","Sid's Haunted House","Train Rescue","Andy's House",
   "Bonnie's House","Bonnie's House","Buzz Video Game","Buzz Video Game","Sunnyside Daycare","Prison Break","Haunted Bakery","Junkyard"};
  // Bonnie's House and Buzz's video game are two worlds each: both parts are named and share a row.
- // Andy's Basement is the Wii's own level for the basement part of Andy's House; the Wii's other extra parts are
- // in the Debug category.
- const char* parts[]={0,0,0,0,0,0,0,"Part 1","Part 2","Part 1","Part 2",0,0,0,0};
+ // The Wii version's extra parts are in the Debug category.
+ const char* parts[]={0,0,0,0,0,0,"Part 1","Part 2","Part 1","Part 2",0,0,0,0};
  static_assert(sizeof(worlds)/sizeof(worlds[0])==TS3WorldCount&&sizeof(worldArt)/sizeof(worldArt[0])==TS3WorldCount&&
   sizeof(parts)/sizeof(parts[0])==TS3WorldCount,"world names must match the backend table");
  const unsigned firstWorld=storyWorlds?TS3ToyBoxWorldCount:0,worldCount=storyWorlds?TS3WorldCount-TS3ToyBoxWorldCount:TS3ToyBoxWorldCount;
- // Grid cell of each world, two to a row. In Story Mode Train Rescue, the opening level, has the first row to
- // itself, so Andy's House and its basement, and each level's two parts, share a row.
- auto cell=[&](unsigned k){return storyWorlds&&k?k+1:k;};
+ // Grid cell of each world, two to a row; in Story Mode each level's two parts land on the same row.
+ auto cell=[&](unsigned k){return k;};
  const unsigned worldRows=cell(worldCount-1)/2+1;
  // Everything below the panel follows it: up where Story Mode has no places, down with the longer story list.
  // The pictures start 54 px into the panel, leaving the title room above them.
@@ -759,12 +757,12 @@ static int debugFilter=0;
 static void DebugPage(){
  Heading("Debug","Levels and maps that are in the game but never used. Some were never finished.");
  const char* filters[]={"All","Toy Box","Story","Wii","PS3","Sets","Developer"};
- const char* names[]={"Stunt Park world","Skate Park world","Trendy town","Train Rescue train","Buzz flight",
+ const char* names[]={"Stunt Park world","Skate Park world","Trendy town","Train Rescue train","Andy's Basement","Buzz flight",
   "Shooting Gallery","Test playground","Model viewer","Empty test map","Trendy town, no AI","Trendy town, no buildings",
   "Story mode hub","Story game board","Enchanted Glen outside","Haunted House outside","Space Port outside",
   "Andy's room set","Andy's hallway set","Buzz's planet set","Woody and Bullseye's train","Bonnie's house set","Bonnie's house set 2",
   "Peter's test map","Teeny Racer ring test"};
- const int group[]={1,1,1,3,3,4,6,6,6,1,1,2,2,5,5,5,5,5,5,5,5,5,6,6};   // filter each item belongs to
+ const int group[]={1,1,1,3,3,3,4,6,6,6,1,1,2,2,5,5,5,5,5,5,5,5,5,6,6};   // filter each item belongs to
  const int groups=int(sizeof(filters)/sizeof(filters[0]));
  static_assert(sizeof(names)/sizeof(names[0])==TS3DebugItemCount&&sizeof(group)/sizeof(group[0])==TS3DebugItemCount,"debug item names must match the backend table");
  float x=240;

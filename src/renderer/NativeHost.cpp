@@ -220,6 +220,8 @@ static LRESULT CALLBACK WindowProc(HWND hwnd,UINT msg,WPARAM w,LPARAM l){
  // moves to another thread arrives with no window in WM_KILLFOCUS; WM_ACTIVATEAPP decides those.
  if(msg==WM_KILLFOCUS&&w&&(HWND)w!=TraceConsole::window)Close("the game window lost focus");
  if(msg==WM_ACTIVATEAPP&&!w&&(DWORD)l!=TraceConsole::threadId)Close("switched to another program");
+ // The game is about to quit: tell the backend, so an error while it shuts down is not reported as a crash.
+ if(backend&&(msg==WM_CLOSE||msg==WM_DESTROY||(msg==WM_SYSCOMMAND&&(w&0xFFF0)==SC_CLOSE)||(msg==WM_ENDSESSION&&w)))backend->SetOpen(3);
  if(open){if(msg==WM_MOUSEWHEEL){NativeUI::AddWheel((short)HIWORD(w));return 0;}if(msg==WM_SETCURSOR){SetCursor(nullptr);return TRUE;}if(msg==WM_INPUT)return DefWindowProcW(hwnd,msg,w,l);if((msg>=WM_KEYFIRST&&msg<=WM_KEYLAST)||(msg>=WM_MOUSEFIRST&&msg<=WM_MOUSELAST))return 0;}
  return CallWindowProcW(rt.oldProc,hwnd,msg,w,l);
 }
@@ -317,7 +319,7 @@ static void AttachSwap(IUnknown* device,IDXGISwapChain* swap){
 
  rt.swap=chain;rt.queue=queue;rt.window=desc.OutputWindow;rt.oldProc=(WNDPROC)SetWindowLongPtrW(rt.window,GWLP_WNDPROC,(LONG_PTR)WindowProc);LogDisplay(rt.window,desc.BufferDesc.Width,desc.BufferDesc.Height);
  void** vt=*(void***)chain;bool ok=Hook(vt,8,(void*)Present,(void**)&originalPresent)&&Hook(vt,13,(void*)Resize,(void**)&originalResize)&&Hook(vt,22,(void*)Present1,(void**)&originalPresent1)&&Hook(vt,39,(void*)Resize1,(void**)&originalResize1);
- if(!ok){rt.failed=true;Log("Swap-chain hooks unavailable; menu disabled.");}else{Log("Game swap chain attached; Tab ready.");warmAt=GetTickCount()+1500|1;}
+ if(!ok){rt.failed=true;Log("Swap-chain hooks unavailable; menu disabled.");}else{Log("Game swap chain attached; the menu can open.");warmAt=GetTickCount()+1500|1;}
 }
 static HRESULT STDMETHODCALLTYPE Create(IDXGIFactory* f,IUnknown* d,DXGI_SWAP_CHAIN_DESC* desc,IDXGISwapChain** out){HRESULT hr=originalCreate(f,d,desc,out);if(SUCCEEDED(hr)&&out&&*out)AttachSwap(d,*out);return hr;}
 static HRESULT STDMETHODCALLTYPE CreateHwnd(IDXGIFactory2* f,IUnknown* d,HWND h,const DXGI_SWAP_CHAIN_DESC1* desc,const DXGI_SWAP_CHAIN_FULLSCREEN_DESC* full,IDXGIOutput* restrictOutput,IDXGISwapChain1** out){HRESULT hr=originalCreateHwnd(f,d,h,desc,full,restrictOutput,out);if(SUCCEEDED(hr)&&out&&*out)AttachSwap(d,*out);return hr;}

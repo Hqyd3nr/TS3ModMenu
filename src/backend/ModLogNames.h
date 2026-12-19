@@ -6,11 +6,11 @@ namespace LogNames {
 static const char* const places[TS3PlaceCount]={"Town","Farm","Suburbs","Bandit hideout","Quarry","Stagecoach","Sid's Haunted House",
  "Enchanted Glen","Zurg's Spaceport","Stunt Park","Skate Park"};
 static const char* const worlds[TS3WorldCount]={"Western Town","Inside Zurg's Spaceport","Inside Enchanted Glen","Inside Sid's Haunted House",
- "Train Rescue","Andy's House","Andy's Basement","Bonnie's House, part 1","Bonnie's House, part 2","Buzz Video Game, part 1","Buzz Video Game, part 2",
+ "Train Rescue","Andy's House","Bonnie's House, part 1","Bonnie's House, part 2","Buzz Video Game, part 1","Buzz Video Game, part 2",
  "Sunnyside Daycare","Prison Break","Haunted Bakery","Junkyard"};
 // Debug items by the names the menu shows.
 static const char* const debugItems[TS3DebugItemCount]={"Stunt Park world","Skate Park world","Trendy town",
- "Train Rescue train","Buzz flight","Shooting Gallery","Test playground","Model viewer","Empty test map",
+ "Train Rescue train","Andy's Basement","Buzz flight","Shooting Gallery","Test playground","Model viewer","Empty test map",
  "Trendy town, no AI","Trendy town, no buildings","Story mode hub","Story game board","Enchanted Glen outside",
  "Haunted House outside","Space Port outside","Andy's room set","Andy's hallway set","Buzz's planet set",
  "Woody and Bullseye's train","Bonnie's house set","Bonnie's house set 2","Peter's test map","Teeny Racer ring test"};
@@ -49,20 +49,23 @@ static void Npc(uint32_t selection,char* out){
  wsprintfA(out,"%s, %s",npcGroups[group],lists[group][variant]);
 }
 
-// Level names for the world file the game loaded. The keys are the game's own world files; the names come
-// from the game's own level list and text. Anything not listed is logged by its file name only.
+// Level names for the world file the game loaded, by the names the menu shows. The keys are the game's own
+// world files. Anything not listed is logged by its file name only.
 static void World(const char* file,bool toyBox,char* out){
  static const struct {const char* file;const char* name;} known[]={
-  {"st_train","Train Rescue"},{"st_andysroom","Andy's Room"},{"st_andysbasement","Andy's Basement"},{"st_buzzflight","Buzz Flight"},
-  {"st_buzzgame","Buzz Video Game"},{"st_daycare","Sunnyside Daycare"},{"st_bonnie_woody","Bonnie's House"},{"st_prisonbreak","Prison Break"},
+  {"westerntown","Western Town"},{"spaceport_interior","Inside Zurg's Spaceport"},{"enchantedglen_interior","Inside Enchanted Glen"},
+  {"hauntedhouse_tutorial","Inside Sid's Haunted House"},{"st_train","Train Rescue"},{"st_andysroom","Andy's House"},{"st_andysbasement","Andy's Basement"},{"st_buzzflight","Buzz flight"},
+  {"st_buzzgame","Buzz Video Game, part 1"},{"st_buzzgame_int","Buzz Video Game, part 2"},
+  {"st_daycare","Sunnyside Daycare"},{"st_bonnie_woody","Bonnie's House, part 1"},{"st_bonnie_woody_rocket","Bonnie's House, part 2"},{"st_prisonbreak","Prison Break"},
   {"st_junkyard","Junkyard"},{"st_hauntedbakery","Haunted Bakery"}};
  // The stored value may carry a folder or an extension: keep just the base name, in lower case.
  char base[48];int n=0;
  if(file){const char* p=file;for(const char* q=file;*q;++q)if(*q=='/'||*q=='\\')p=q+1;
   for(;*p&&*p!='.'&&n<47;++p)base[n++]=(*p>='A'&&*p<='Z')?char(*p+32):*p;}
  base[n]=0;
- const char* name=toyBox?"Toy Box":0;
+ const char* name=0;
  for(auto& k:known)if(!name&&lstrcmpA(base,k.file)==0)name=k.name;
+ if(!name&&toyBox)name="Toy Box";
  if(name&&n)wsprintfA(out,"%s (%s)",name,base);else if(name)lstrcpyA(out,name);else lstrcpyA(out,n?base:"unknown world");
 }
 }

@@ -59,7 +59,7 @@ static void HoldCtrlBackspace(){
 }
 // The Trace Console (a window of TS3ModMenu.dll, class TS3ModMenuTraceConsole) is open. During gameplay the game
 // then gets no mouse, so the camera stays still and the cursor can reach the console; keyboard and controller
-// still reach the game. On the title screen, loading screens and the game's own menus (pause, shop, quest) the
+// still reach the game. On the title screen, loading screens and the game's own menus (pause, shop, mission) the
 // game keeps the mouse. The bridge stamps gameplayTick on each gameplay frame while the console is open.
 static volatile LONG gameplayTick;static HWND consoleWindow;
 static bool ConsoleOpen(){
@@ -100,6 +100,8 @@ static LONG galleryReported;
 // game: the PC gallery maps a left click to Calibrate, which has nothing to calibrate on PC and leaves, and a
 // click there also fires a ball. Presses are dropped and releases kept, so the button can't stick down.
 static volatile LONG galleryBlockClick;
+// Controller buttons hidden from the game in the Shooting Gallery (XInput bits): see ModShootingGallery.h.
+static volatile LONG galleryHideButtons;
 typedef HRESULT(WINAPI* StateFn)(void*,DWORD,void*);
 typedef HRESULT(WINAPI* DataFn)(void*,DWORD,void*,DWORD*,DWORD);
 typedef HRESULT(WINAPI* DeviceFn)(void*,const GUID&,void**,void*);
@@ -214,6 +216,7 @@ static DWORD WINAPI PadState(DWORD index,Pad* state){
  // Flight reads the real pad itself. The game's copy loses A/B and the left stick: native stick handling
  // still turns the avatar toward the stick (measured: stick forward left it facing the camera).
  if(flightOwnsFaceButtons){state->buttons&=~WORD(0x3000);state->lx=state->ly=0;state->packet^=0x40000000;}
+ if(const LONG hide=galleryHideButtons){state->buttons&=~WORD(hide);state->packet^=0x20000000;}
  return result;
 }
 typedef BOOL(WINAPI* CursorFn)(int,int);static CursorFn cursorOriginal;

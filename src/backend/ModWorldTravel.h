@@ -22,16 +22,15 @@
 namespace WorldTravel {
 // Same order as the menu's Worlds list and LogNames::worlds: Toy Box first, then Story Mode.
 // The story worlds are the story levels the PC game plays, from worlddatabase.txt (GUI_toybarn is the bonus
-// gallery screen, not a level), plus ST_AndysBasement: the basement part of Andy's House, which the Wii loads
-// as a level of its own. Each two-part level keeps its parts next to each other.
+// gallery screen, not a level). Each two-part level keeps its parts next to each other.
 static const char* const levels[TS3WorldCount]={"WesternTown","SpacePort_interior","EnchantedGlen_Interior","HauntedHouse_Tutorial",
- "ST_Train","ST_AndysRoom","ST_AndysBasement","ST_Bonnie_Woody","ST_Bonnie_Woody_Rocket","ST_BuzzGame","ST_BuzzGame_INT",
+ "ST_Train","ST_AndysRoom","ST_Bonnie_Woody","ST_Bonnie_Woody_Rocket","ST_BuzzGame","ST_BuzzGame_INT",
  "ST_DayCare","ST_PrisonBreak","ST_HauntedBakery","ST_JunkYard"};
 // Debug items, same order as the menu and LogNames::debugItems. Every worlddatabase.txt entry whose world
 // files ship on PC but which the PC game never loads: WT_StuntPark (only reachable from the debug
-// WT_TrendyNoAI map), the debug-flagged WT_SkatePark and WT_Trendy, the wii_only TrainStub and ST_BuzzFlight
-// (the Wii splits Train Rescue in two and adds a flight part before Buzz's game; its Andy's Basement is a
-// story world in Teleport), ShootingGallery (the
+// WT_TrendyNoAI map), the debug-flagged WT_SkatePark and WT_Trendy, the wii_only TrainStub, ST_AndysBasement
+// and ST_BuzzFlight (the Wii splits Train Rescue and Andy's House in two and adds a flight part before Buzz's
+// game; on PC the train and basement are built into the levels, so these are the Wii's own builds), ShootingGallery (the
 // PS3 PlayStation Move mode, front-end extra "level_shootinggallery"), and the developer test maps with real
 // world data. Holo_Lott and HoloVlad have entries but no map, so they stay out.
 // The rest are world files with no row of their own: Trendy town's two variants, the story mode hub set,
@@ -45,7 +44,7 @@ static const char* const levels[TS3WorldCount]={"WesternTown","SpacePort_interio
 // st_bonnie_woody4 (despite its name a copy of st_bonnie_woody_cin02: 22 of its 23 files are identical).
 struct DebugWorld{const char* row;const char* files;const char* spawn;};
 static const DebugWorld debugWorlds[TS3DebugItemCount]={
- {"WT_StuntPark"},{"WT_SkatePark",0,"StartPosition_P2_WT_Mod_SkatePark|Transform"},{"WT_Trendy"},{"TrainStub"},
+ {"WT_StuntPark"},{"WT_SkatePark",0,"StartPosition_P2_WT_Mod_SkatePark|Transform"},{"WT_Trendy"},{"TrainStub"},{"ST_AndysBasement"},
  {"ST_BuzzFlight"},{"ShootingGallery"},{"HoloPlayground"},{"modelviewer",0,"START_Buzz"},{"holoempty"},
  {"WT_Trendy","wt_trendynoai"},{"WT_Trendy","wt_trendynobldg"},
  {"HoloTest","gui_storymode","LOC_Woody|Transform"},{"GUI_StoryMode_Boardgame"},
@@ -53,7 +52,7 @@ static const DebugWorld debugWorlds[TS3DebugItemCount]={
  {"HoloTest","cin_st_andysroom"},{"HoloTest","cin_st_andysroom_hallway"},{"HoloTest","cin_buzzland01"},
  {"HoloTest","st_woodybullseyetrain_world"},{"Holo_Template","st_bonnie_woody_cin"},{"Holo_Template","st_bonnie_woody_cin02"},
  {"HoloTest","holopeter"},{"HoloTest","holo_del_empty-tiniracer","LOC_JempGenPlayer1|Transform"}};
-static const int galleryItem=5;   // ShootingGallery: the menu opens there with only Debug
+static const int galleryItem=6;   // ShootingGallery: the menu opens there with only Debug
 static const int townArrival[TS3ToyBoxWorldCount]={0,5,3,2};   // arrival point in town when leaving each world
 static bool IsStory(unsigned index){return index>=TS3ToyBoxWorldCount&&index<TS3WorldCount;}
 static bool ready;
@@ -75,7 +74,7 @@ static void SetWorldPath(void* world,const char* name,int slot){
    if(i>=0&&i<LONG(TS3DebugItemCount)){
     const DebugWorld& w=debugWorlds[i];
     if(w.files&&lstrcmpiA(name,w.row)==0){
-     char text[160];wsprintfA(text,"[Debug] Loading %s's world files for row %s",w.files,w.row);Diagnostics::Write(Diagnostics::Info,text);
+     char text[160];wsprintfA(text,"[Debug] Loading the files of %s in place of %s",w.files,w.row);Diagnostics::Write(Diagnostics::Info,text);
      name=w.files;
     }else if(lstrcmpiA(name,w.files?w.files:w.row)!=0)InterlockedExchange(&redirect,-1);
    }
@@ -217,7 +216,8 @@ static void Go(const Context& c,unsigned index){
  if(enabled)Stop("[Flight] Turned off for world travel");
  // Leaving an interior goes back to its own door in town; entering an interior uses its start point.
  const int arrival=index==0?townArrival[here]:0;
- char text[160];wsprintfA(text,story?"[Teleport] Going from %s to %s (arrival point %d)":"[Teleport] Saving, then going from %s to %s (arrival point %d)",levels[here],levels[index],arrival);Diagnostics::Write(Diagnostics::Info,text);
+ char text[160];wsprintfA(text,story?"[Teleport] Going from %s to %s (%s, arrival point %d)":"[Teleport] Saving, then going from %s to %s (%s, arrival point %d)",
+  LogNames::worlds[here],LogNames::worlds[index],levels[index],arrival);Diagnostics::Write(Diagnostics::Info,text);
  // Save Game node (Toy Box only).
  if(!story){
   Send((const char*)A(0x7a63d8),0);
@@ -236,7 +236,8 @@ static void GoDebug(const Context& c,unsigned index){
  if(CurrentDebug()==int(index)){Message(TS3CheatInvalid,"You are already in this world.");return;}
  if(ZurgTransform::Active(c)){Message(TS3CheatInvalid,"Transform back before travelling.");return;}
  if(enabled)Stop("[Flight] Turned off for world travel");
- char text[200];wsprintfA(text,"[Debug] Going from %s to %s without saving%s%s%s",name?name:"?",w.row,w.files?" (world files ":"",w.files?w.files:"",w.files?")":"");
+ char from[96];const int hidden=CurrentDebug();if(hidden>=0)lstrcpyA(from,LogNames::debugItems[hidden]);else LogNames::World(name,false,from);
+ char text[256];wsprintfA(text,"[Debug] Going from %s to %s without saving (%s%s%s)",from,LogNames::debugItems[index],w.row,w.files?", with the files of ":"",w.files?w.files:"");
  Diagnostics::Write(Diagnostics::Info,text);
  // Items with their own folder or start locator are followed by the two relays above.
  InterlockedExchange(&redirect,redirectReady&&(w.files||w.spawn)?LONG(index):-1);

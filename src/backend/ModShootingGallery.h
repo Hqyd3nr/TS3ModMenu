@@ -4,13 +4,15 @@
 // reads the stick vectors), and a left mouse click fires the game's own way: it hit-tests the scene under
 // the pointer, aims the current gun there and pulls its trigger (measured: the aim point lies on the ray
 // through the pointer, at the depth of whatever it hits). A controller button does nothing, so:
-//  - RT or RB are shown to the game as the left mouse button while the gallery game is running
+//  - RT is shown to the game as the left mouse button while the gallery game is running
 //    (MenuInputGate adds the button to the mouse state and a press/release to its buffered data), so the
 //    game's own click code fires at the reticle with its own hit test. Only in the gallery screen's play states
 //    (ScreenShootingGallery +0x260, entered by 139f30: 3 start screen, 4 game start with its music and Woody's
 //    line, 5-8 playing, 9 game over, 10-14 results, 15 calibrate, 16 exit), so no ball is shot on the start
 //    screen and the PS Move-only Calibrate sign (state 15 asks the gallery controller for a "calibrate" state
 //    that the PC gallery doesn't have, and it leaves) can't be hit by the controller.
+//  - RT is the only button that shoots. The game itself also fires on X, so X is hidden from it here
+//    (MenuInputGate::galleryHideButtons), and RB with it.
 //  - The menu signs work through buttons too: a shot sign sends the "UIWorldHit" event with its name, and
 //    the gallery screen's handler (edd00) acts on SG_UI_Start_Hit / _Exit_Hit on the start screen and
 //    SG_UI_Continue_Hit on the results screens, ignoring the rest. A sends Start and Continue, B sends Exit,
@@ -24,7 +26,7 @@
 //    = edd00) is wrapped so a shot or click on the Exit sign is ignored unless B sent it, and the Calibrate
 //    sign is always ignored. Start and Continue pass through unchanged.
 // On PS3 the whole gallery runs on the Move trigger (weapon power-ups are signs too, and the gallery gun
-// has no reload), so this covers every action. X, Y, Start and Back stay with the game.
+// has no reload), so this covers every action. The other buttons stay with the game.
 namespace GalleryTrigger {
 static bool ready;
 static WORD lastButtons;
@@ -83,28 +85,34 @@ static void Install(){
  }__except(1){ready=false;}
  // The sound fix (ModGallerySound.h) was installed from DllMain; report it here, where logging is set up.
  Diagnostics::Write(GallerySound::installed?Diagnostics::Info:Diagnostics::Warning,GallerySound::installed?
-  "[Debug] Shooting Gallery sounds: sound bank table hook on":"[Debug] Shooting Gallery sounds: sound bank table hook off (game code differs)");
+  "[Sound] Shooting Gallery: ready to add its missing sound effects":"[Sound] Shooting Gallery: can't add its missing sound effects (this copy of the game is different)");
+ Diagnostics::Write(WorldSounds::installed?Diagnostics::Info:Diagnostics::Warning,WorldSounds::installed?
+  "[Sound] Levels: ready to add missing sound effects":"[Sound] Levels: can't add missing sound effects (this copy of the game is different)");
 }
 // Every frame. Only in the gallery, with the game in front and neither the mod menu nor a game menu open.
 static void Frame(){
+ static bool listsLogged;   // the game reads its sound lists once, at startup
+ if(!listsLogged&&WorldSounds::added){listsLogged=true;char text[96];
+  wsprintfA(text,"[Sound] Levels: added missing sound effects for %u levels",WorldSounds::added);Diagnostics::Write(Diagnostics::Info,text);}
  if(!ready)return;
  __try{
   const char* world=((const char*(*)())A(0x5bb6a0))();
   DWORD foreground=0;GetWindowThreadProcessId(GetForegroundWindow(),&foreground);
-  bool fire=false;WORD buttons=0,keys=0;
+  bool fire=false;WORD buttons=0,keys=0;LONG hide=0;
   const bool gallery=world&&lstrcmpiA(world,"ShootingGallery")==0;
   static DWORD entered;
   if(!gallery){screen=0;entered=0;}else if(!entered)entered=GetTickCount();
   static bool soundLogged;
-  if(gallery&&!soundLogged){soundLogged=true;Diagnostics::Write(Diagnostics::Info,GallerySound::added?"[Debug] Shooting Gallery: sound effects added":
-   "[Debug] Shooting Gallery: sound effects not added (the game already lists them, or the hook is off)");}
+  if(gallery&&!soundLogged){soundLogged=true;Diagnostics::Write(Diagnostics::Info,GallerySound::added?"[Sound] Shooting Gallery: added its missing sound effects":
+   "[Sound] Shooting Gallery: no sound effects added (the game files already list them, or this copy of the game is different)");}
   // Left click only during play (states 4-8); elsewhere in the gallery it would calibrate (and leave).
   {const int state=gallery?ScreenState():-1;const LONG block=gallery&&state>=0&&(state<4||state>8);
    if(block!=MenuInputGate::galleryBlockClick)InterlockedExchange(&MenuInputGate::galleryBlockClick,block);}
   if(gallery&&foreground==GetCurrentProcessId()&&!Diagnostics::menuOpen&&!NativeMenuOpen()){
-   // RT past a quarter (like a real trigger pull), or RB.
+   // RT past a quarter, like a real trigger pull. X and RB never reach the game.
+   hide=0x4000|0x0200;
    FlightPad pad={};
-   if(ReadFlightPad(pad)){buttons=pad.buttons;fire=pad.rt>=64||(buttons&0x0200)!=0;}
+   if(ReadFlightPad(pad)){buttons=pad.buttons;fire=pad.rt>=64;}
    // Space and E, as the prompts say: same as A and B below.
    if(GetAsyncKeyState(VK_SPACE)&0x8000)keys|=0x1000;
    if(GetAsyncKeyState('E')&0x8000)keys|=0x2000;
@@ -112,14 +120,15 @@ static void Frame(){
    // sign-hit wrapper still keeps the start screen from being left by a shot).
    const int state=ScreenState();
    static bool foundLogged,missingLogged;
-   if(state>=0&&!foundLogged){foundLogged=true;Diagnostics::Write(Diagnostics::Info,"[Debug] Shooting Gallery: RT and RB shoot during a round only");}
-   if(state<0&&!missingLogged&&entered&&DWORD(GetTickCount()-entered)>10000){missingLogged=true;Diagnostics::Write(Diagnostics::Warning,"[Debug] Shooting Gallery: gallery screen not found, so RT and RB shoot at any time");}
+   if(state>=0&&!foundLogged){foundLogged=true;Diagnostics::Write(Diagnostics::Info,"[Debug] Shooting Gallery: RT shoots, only during a round");}
+   if(state<0&&!missingLogged&&entered&&DWORD(GetTickCount()-entered)>10000){missingLogged=true;Diagnostics::Write(Diagnostics::Warning,"[Debug] Shooting Gallery: gallery screen not found, so RT shoots at any time");}
    if(state>=0&&(state<4||state>8))fire=false;
   }
+  if(hide!=MenuInputGate::galleryHideButtons)InterlockedExchange(&MenuInputGate::galleryHideButtons,hide);
   if(fire!=(MenuInputGate::galleryClick!=0)){
    InterlockedExchange(&MenuInputGate::galleryClick,fire);
    static bool logged;
-   if(fire&&!logged){logged=true;Diagnostics::Write(Diagnostics::Info,"[Debug] Shooting Gallery: first shot with RT or RB");}
+   if(fire&&!logged){logged=true;Diagnostics::Write(Diagnostics::Info,"[Debug] Shooting Gallery: first shot with RT");}
   }
   // Menu signs on a fresh press: A or Space = Start (start screen) and Continue (results), B or E = Exit
   // (start screen). The handler ignores them in every other state.
@@ -128,6 +137,6 @@ static void Frame(){
   void* events=*(void**)A(0xb29a70);
   if(events&&(pressed&0x1000)){((EventFn)A(0x49e160))(events,(const char*)A(0x793928),(void*)A(0x793a48),0);((EventFn)A(0x49e160))(events,(const char*)A(0x793928),(void*)A(0x793a80),0);}
   if(events&&(pressed&0x2000)){InterlockedExchange(&exitRequested,LONG(GetTickCount()|1));((EventFn)A(0x49e160))(events,(const char*)A(0x793928),(void*)A(0x793a70),0);}
- }__except(1){ready=false;InterlockedExchange(&MenuInputGate::galleryClick,0);InterlockedExchange(&MenuInputGate::galleryBlockClick,0);Diagnostics::Write(Diagnostics::Warning,"[Debug] Shooting Gallery controls turned off after an error");}
+ }__except(1){ready=false;InterlockedExchange(&MenuInputGate::galleryClick,0);InterlockedExchange(&MenuInputGate::galleryBlockClick,0);InterlockedExchange(&MenuInputGate::galleryHideButtons,0);Diagnostics::Write(Diagnostics::Warning,"[Debug] Shooting Gallery controls turned off after an error");}
 }
 }
